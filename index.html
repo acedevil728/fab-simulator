@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>웨이퍼가 팹을 도는 방법 — 300mm 팹 시뮬레이터</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand">
+    <h1>웨이퍼가 팹을 도는 방법</h1>
+    <p>300mm FinFET 팹 · MES가 랏을 115개 스텝으로 보내고, OHT가 FOUP를 옮긴다</p>
+  </div>
+  <dl class="kpis" id="kpis">
+    <div><dt>시뮬 시간</dt><dd id="k-time">0:00</dd></div>
+    <div><dt>WIP</dt><dd id="k-wip">0</dd></div>
+    <div><dt>무브</dt><dd id="k-moves">0</dd></div>
+    <div><dt>팹 아웃</dt><dd id="k-out">0</dd></div>
+    <div><dt>OHT 가동</dt><dd id="k-oht">0%</dd></div>
+    <div><dt>장비 가동</dt><dd id="k-tool">0%</dd></div>
+  </dl>
+  <div class="controls">
+    <button id="btn-play" class="ctl" aria-label="일시정지">❚❚</button>
+    <div class="speed" role="group" aria-label="재생 속도">
+      <button data-speed="1">1×</button><button data-speed="2" class="on">2×</button><button data-speed="4">4×</button><button data-speed="8">8×</button><button data-speed="16">16×</button><button data-speed="32">32×</button><button data-speed="64">64×</button>
+    </div>
+    <button id="btn-tour" class="ctl text primary">랏 일생 투어</button>
+    <button id="btn-dash" class="ctl text">대시보드</button>
+    <button id="btn-release" class="ctl text">랏 투입</button>
+    <button id="btn-alarm" class="ctl text">장비 알람</button>
+    <button id="btn-oht" class="ctl text">OHT 고장</button>
+    <button id="btn-help" class="ctl text">읽는 법</button>
+  </div>
+</header>
+
+<main class="grid">
+  <section class="floor" aria-label="팹 평면도">
+    <canvas id="fab"></canvas>
+    <div class="legend" id="legend">
+      <div class="lg-row"><span class="lamp prd"></span>생산 PRD<span class="lamp sby"></span>대기 SBY<span class="lamp eng"></span>인증 ENG<span class="lamp sdt"></span>PM SDT<span class="lamp udt"></span>고장 UDT</div>
+      <div class="lg-row"><span class="foup n"></span>랏<span class="foup h"></span>핫랏<span class="foup o"></span>홀드<span class="foup m"></span>모니터<span class="foup e"></span>빈 FOUP<span class="foup s"></span>선택</div>
+    </div>
+    <div class="tip" id="tip" hidden></div>
+    <div class="zoomctl" role="group" aria-label="평면도 확대">
+      <button id="z-in" aria-label="확대">+</button>
+      <button id="z-out" aria-label="축소">−</button>
+      <span id="z-level">100%</span>
+      <button id="z-fit" class="text">전체 보기</button>
+      <button id="z-follow" class="text" aria-pressed="false">랏 따라가기</button>
+    </div>
+    <div class="minimap"><canvas id="minimap"></canvas></div>
+    <p class="zoomhint">휠: 확대·축소 · 드래그: 이동 · 더블클릭: 랏으로 최대 확대 (장비 내부가 보입니다)</p>
+    <div class="tour" id="tour" hidden></div>
+  </section>
+
+  <aside class="side">
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="lot" class="on">랏 추적</button>
+      <button role="tab" data-tab="cim">시스템</button>
+      <button role="tab" data-tab="ctl">공정 제어</button>
+      <button role="tab" data-tab="log">로그</button>
+      <button role="tab" data-tab="eq">장비</button>
+      <button role="tab" data-tab="ship">팹 아웃 <span id="ship-count" class="count">0</span></button>
+    </nav>
+
+    <div class="pane" id="pane-lot">
+      <div class="lot-head">
+        <div>
+          <div class="lot-id" id="lot-id">—</div>
+          <div class="lot-sub" id="lot-sub"></div>
+        </div>
+        <div class="lot-actions">
+          <button id="btn-hot" class="mini">핫랏 지정</button>
+          <button id="btn-hold" class="mini">홀드</button>
+          <button id="btn-prev" class="mini" aria-label="이전 랏">‹</button>
+          <button id="btn-next" class="mini" aria-label="다음 랏">›</button>
+        </div>
+      </div>
+      <div class="lot-state" id="lot-state"></div>
+      <dl class="facts" id="lot-facts"></dl>
+      <div class="qbar" id="qbar" hidden><span></span><em></em></div>
+      <div class="e84">
+        <div class="e84-head"><strong>E84 핸드오프</strong><span id="e84-cap">이 랏이 OHT와 로드포트 사이를 오갈 때 신호가 켜집니다</span></div>
+        <canvas id="e84" height="128"></canvas>
+      </div>
+      <div class="steps-head"><strong>라우트</strong><span id="steps-cap"></span></div>
+      <ol class="steps" id="steps"></ol>
+    </div>
+
+    <div class="pane" id="pane-cim" hidden>
+      <p class="hint">MES 주변의 CIM 시스템들입니다. 메시지가 오갈 때 점이 선을 따라 움직입니다. 상자를 누르면 그 시스템의 역할과 최근 메시지가 나옵니다.</p>
+      <canvas id="cim"></canvas>
+      <div id="cim-detail" class="cim-detail"></div>
+    </div>
+
+    <div class="pane" id="pane-ctl" hidden>
+      <section class="chart-card">
+        <header><strong>FDC</strong><span id="fdc-cap"></span></header>
+        <canvas id="c-fdc"></canvas>
+        <p class="ccap">왼쪽: 지금 처리 중인 웨이퍼의 센서 트레이스(회색은 앞 웨이퍼). 초록 = 경고 한계, 빨강 = 알람 한계. 오른쪽: 웨이퍼별 평균 추세.</p>
+      </section>
+      <section class="chart-card">
+        <header><strong>R2R</strong><span id="r2r-name"></span><select id="sel-r2r" aria-label="R2R 컨트롤러"></select></header>
+        <canvas id="c-r2r"></canvas>
+        <p class="ccap" id="r2r-cap"></p>
+      </section>
+      <section class="chart-card">
+        <header><strong>SPC</strong><span id="spc-name"></span><select id="sel-spc" aria-label="SPC 관리도"></select></header>
+        <canvas id="c-spc"></canvas>
+        <p class="ccap" id="spc-cap"></p>
+      </section>
+    </div>
+
+    <div class="pane" id="pane-log" hidden>
+      <div class="log-tools">
+        <label><input type="checkbox" id="log-only"> 선택한 랏만</label>
+        <div class="srcs" id="log-srcs"></div>
+      </div>
+      <ol class="log" id="log"></ol>
+    </div>
+
+    <div class="pane" id="pane-eq" hidden>
+      <div id="eq"></div>
+    </div>
+
+    <div class="pane" id="pane-ship" hidden>
+      <p class="hint">마지막 WAT까지 마치고 팹 아웃 스토커에 들어간 랏입니다. EDS와 패키징을 거쳐 칩이 되는 과정을 볼 수 있습니다.</p>
+      <ol class="ship" id="ship"></ol>
+    </div>
+  </aside>
+
+  <section class="trace">
+    <header><strong>재진입 경로</strong><span id="trace-cap">한 랏이 장비 그룹 사이를 오간 기록</span></header>
+    <canvas id="trace"></canvas>
+  </section>
+
+  <section class="xs">
+    <header><strong>웨이퍼 단면</strong><span id="xs-cap"></span></header>
+    <canvas id="xsec"></canvas>
+    <div class="xs-legend" id="xs-legend"></div>
+  </section>
+</main>
+
+<dialog id="dlg-back" class="back">
+  <div class="back-wrap">
+    <header>
+      <div><h2 id="back-title">후공정</h2><p id="back-sub"></p></div>
+      <button class="ctl text" id="back-close">닫기</button>
+    </header>
+    <div class="back-body">
+      <ol class="back-steps" id="back-steps"></ol>
+      <div class="back-stage">
+        <canvas id="back"></canvas>
+        <div class="back-cap" id="back-cap"></div>
+        <div class="back-ctl">
+          <button class="ctl text" id="back-replay">처음부터</button>
+          <button class="ctl text" id="back-skip">다음 단계</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlg-dash" class="dash live">
+  <div class="dash-wrap">
+    <header>
+      <h2>팹 대시보드</h2>
+      <nav class="dtabs"><button data-d="kpi" class="on">현황</button><button data-d="sched">병목 스케줄러</button><button data-d="exp">설정 비교 실험</button></nav>
+      <button class="ctl text" id="dash-close">닫기</button>
+    </header>
+    <div class="dpane" id="d-kpi">
+      <dl class="kgrid" id="d-cards"></dl>
+      <section><h3>스텝별 WIP 분포</h3><canvas id="d-wip" style="height:170px"></canvas></section>
+      <div class="two">
+        <section><h3>장비 그룹 OEE</h3><canvas id="d-oee" style="height:250px"></canvas></section>
+        <section><h3>E10 상태 시간 비율</h3><canvas id="d-e10" style="height:250px"></canvas></section>
+      </div>
+      <section><h3>추세</h3><canvas id="d-trend" style="height:120px"></canvas></section>
+      <section><h3>사건 집계</h3><dl class="evgrid" id="d-events"></dl></section>
+    </div>
+    <div class="dpane" id="d-sched" hidden>
+      <p class="hint">EUV 스캐너는 대수가 적고 처리 시간이 길어 이 팹의 병목입니다. 스케줄러는 병목 앞에 쌓인 랏(대기·반송 중·한 스텝 뒤 도착 예정)을 미리 보고, 버퍼가 목표보다 적으면 상류 장비가 병목으로 갈 랏을 먼저 처리하게 합니다. 포토 장비에서는 같은 레티클을 쓰는 랏을 이어 붙여 레티클 교체(셋업)를 줄입니다. 아래 간트는 앞으로 약 4분의 예상 작업 순서입니다(초록 = 처리 중, 살구색 = 레티클 셋업, 회색 = 예정, 진한 회색 = 아직 앞 공정 중).</p>
+      <label class="inline"><input type="checkbox" id="flag-lookahead2"> 병목 선행 스케줄 켜기</label>
+      <div id="d-schedinfo"></div>
+      <canvas id="d-gantt" style="height:300px"></canvas>
+    </div>
+    <div class="dpane" id="d-exp" hidden>
+      <section>
+        <h3>지금 보고 있는 팹의 제어 설정</h3>
+        <p class="hint">끄면 바로 반영됩니다. R2R을 끄면 장비 드리프트가 그대로 쌓여 SPC 이탈과 리워크가 늘고, FDC를 끄면 장비 이상이 감지되지 않아 결함과 수율 손실로 이어집니다.</p>
+        <div class="flags" id="live-flags"></div>
+      </section>
+      <section>
+        <h3>A/B 비교 실험</h3>
+        <p class="hint">보고 있는 팹과 별도로, 두 설정을 같은 조건에서 빠르게 돌려 결과를 나란히 비교합니다.</p>
+        <div class="expf" id="exp-forms"></div>
+        <div class="exprun"><label>시뮬 시간 <select id="exp-dur"><option value="1500">1500초 (빠름)</option><option value="3000" selected>3000초</option><option value="6000">6000초 (정확)</option></select></label>
+          <button class="ctl text primary" id="exp-run">비교 실행</button></div>
+        <div id="exp-result"></div>
+      </section>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlg-help" class="help">
+  <div class="help-wrap">
+    <header><h2>이 화면 읽는 법</h2><button class="ctl text" id="help-close">닫기</button></header>
+    <div class="help-body">
+      <section>
+        <h3>8대 공정은 순서가 아니라 종류다</h3>
+        <p>산화 → 포토 → 식각 → 증착·이온주입 → 금속배선은 공정의 종류를 나눈 것입니다. 실제 웨이퍼는 레이어마다 이 묶음을 반복합니다. 이 시뮬레이터의 115스텝 FinFET 라우트에서 한 랏은 포토(ArF 14번 + EUV 4번), 식각 25번, 세정 18번을 들릅니다. 핀과 게이트는 SADP(스페이서로 피치 절반), M1은 LELE(두 번 노광·식각) 멀티 패터닝입니다. 그래서 팹은 같은 장비끼리 모은 베이로 지어지고, 랏은 베이 사이를 계속 오갑니다. 아래 <b>재진입 경로</b> 차트가 그 궤적입니다.</p>
+      </section>
+      <section>
+        <h3>누가 무엇을 결정하나</h3>
+        <ol class="chain">
+          <li><b>MES</b> 랏의 다음 스텝과 레시피를 정하고, TrackIn/TrackOut으로 이력을 남깁니다. 계측값이 관리한계를 벗어나면 홀드합니다.</li>
+          <li><b>RTD</b> 다음 스텝 장비 그룹에서 E10 상태와 대기열을 보고 장비·포트를 고릅니다. 빈 포트가 없으면 스토커에서 기다리게 하고, 포트가 비면 핫랏·Q-time 임박 랏부터 꺼냅니다.</li>
+          <li><b>MCS</b> 출발 포트 → 목적 포트 반송 명령을 만들고 가장 가까운 빈 OHT에 배정합니다.</li>
+          <li><b>OHT</b> 단방향 레일을 달리며 합류점에서는 한 대씩 통과합니다(존 컨트롤). 포트 위에서 멈춰 E84 신호를 주고받고 호이스트로 FOUP를 내리거나 올립니다.</li>
+          <li><b>장비</b> 캐리어 ID와 슬롯맵을 확인(E87)한 뒤 Process Job(E40)·Control Job(E94)으로 웨이퍼를 처리하고 결과를 보고합니다.</li>
+        </ol>
+      </section>
+      <section>
+        <h3>MES 주변 시스템 (시스템 탭)</h3>
+        <ul>
+          <li><b>RMS</b> TrackIn 때 승인된 레시피 버전·체크섬을 확인하고, R2R이 정한 값으로 파라미터를 덮어써 내려보냅니다.</li>
+          <li><b>R2R</b> 랏마다 장비 오프셋을 EWMA로 추정해 노광량·식각 시간·연마 시간을 보정합니다. 게이트 식각과 STI CMP는 앞 공정 값을 피드포워드로 씁니다.</li>
+          <li><b>VM</b> 측정하지 않는 공정의 결과를 FDC 센서 요약으로 예측해 R2R에 넘깁니다. 예측이 관리선 근처면 APC가 실측 스텝을 라우트에 끼워 넣습니다.</li>
+          <li><b>APC</b> R2R·VM을 묶고, 일부 계측 스텝은 샘플링으로 건너뛸지 정합니다.</li>
+          <li><b>SPC</b> 계측값을 관리도에 찍고 이탈하면 MES가 홀드합니다(OCAP: 엔지니어 판정 → 리워크·스크랩·진행).</li>
+          <li><b>FDC</b> 웨이퍼마다 센서 트레이스를 요약해 경고·알람을 냅니다. 알람이면 장비를 멈추고(인터락) 랏을 홀드합니다. RTD는 경고 중인 장비를 피합니다.</li>
+          <li><b>PMS</b> 처리 웨이퍼 수로 PM 시점을 잡습니다. PM 뒤에는 장비 상태가 바뀌므로 R2R이 가중치를 올려 빠르게 다시 배웁니다.</li>
+          <li><b>YMS</b> WAT와 계측 이력을 묶어 수율을 예측하고, 후공정 EDS 맵에 반영됩니다.</li>
+          <li><b>EAP</b> SECS/GEM으로 장비와 통신합니다. <b>MCS·OCS</b>는 반송과 OHT를 맡습니다.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>추가된 흐름</h3>
+        <ul>
+          <li><b>랏 분할·병합</b> 계측에서 일부 웨이퍼만 이탈하면 소터가 그 웨이퍼만 빈 FOUP으로 옮겨 자 랏(예: A2425.1)을 만들고, 자 랏만 리워크한 뒤 모 랏과 다시 합칩니다.</li>
+          <li><b>빈 FOUP 순환</b> 투입·분할·모니터 웨이퍼는 빈 FOUP이 있어야 합니다. 팹 아웃된 FOUP은 세정 후 빈 FOUP 스토커로 돌아옵니다.</li>
+          <li><b>PM 후 인증</b> PM이 끝난 장비는 E10 ENG(보라)로 바뀌고, 모니터 랏(청록)을 처리·계측해 통과해야 생산에 다시 들어갑니다.</li>
+          <li><b>OHT 고장</b> 고장 난 차량이 선 구간은 빨갛게 막히고, OCS가 다른 차량의 경로를 다시 계산합니다.</li>
+          <li><b>스토커 크레인</b> 스토커 안의 크레인이 FOUP을 선반과 포트 사이로 옮깁니다. 꺼내는 동안 OHT는 기다립니다.</li>
+          <li><b>병목 스케줄러</b> 대시보드에서 EUV·포토 앞 WIP와 예상 작업 순서를 봅니다.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>평면도 조작</h3>
+        <p>마우스 휠로 확대·축소, 드래그로 이동합니다. 랏(FOUP)이나 OHT를 누르면 그 랏을 따라 화면이 움직이고, 더블클릭하면 랏이 화면 가운데에 크게 보일 때까지 확대합니다. 드래그하면 따라가기가 풀리고, <b>랏 따라가기</b> 버튼으로 다시 켭니다. 단축키: + − 확대, 0 전체 보기, F 따라가기.</p>
+      </section>
+      <section>
+        <h3>지켜볼 만한 장면</h3>
+        <ul>
+          <li><b>장비 알람</b>을 누르면 처리 중인 장비에 센서 이상이 생깁니다. 공정 제어 탭의 FDC 트레이스가 한계를 넘으면서 경고 → 알람 → 인터락으로 장비가 멈추고, 랏은 홀드됐다가 다른 장비에서 재처리됩니다.</li>
+          <li>계측 스텝에서 SPC가 이탈하면 랏이 홀드(주황)되고, 판정 후 스트립 → 포토 → 재측정이 라우트에 끼어듭니다. 경로 차트에 주황 구간으로 보입니다.</li>
+          <li>게이트 전 세정 → 게이트 산화, Cu CMP → 캡 증착 사이에는 Q-time이 걸려 있습니다. 시간이 넘으면 재세정 후 다시 들어갑니다.</li>
+          <li>팹 아웃 탭에서 완료된 랏의 EDS 웨이퍼 맵, 다이싱, 패키징, 최종 칩을 볼 수 있습니다.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>단순화한 부분</h3>
+        <p>실제 스텝 처리 시간은 수십 분에서 수 시간이고 전체 TAT는 1~3개월입니다. 화면에서는 처리 시간을 수십 초로 압축했습니다. 퍼니스 같은 배치 장비는 단일 랏 처리로, 포토 트랙과 스캐너는 한 대로 묶었습니다. 라우트는 교과서형 플래너 CMOS와 Cu 3층 배선입니다. 근거 자료는 docs/research.md에 정리했습니다.</p>
+      </section>
+    </div>
+  </div>
+</dialog>
+
+<script src="js/data.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/cim.js"></script>
+<script src="js/render-fab.js"></script>
+<script src="js/xsection.js"></script>
+<script src="js/trace.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/backend.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/tour.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
