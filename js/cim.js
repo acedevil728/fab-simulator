@@ -343,9 +343,9 @@
   (function warmup() {
     Object.keys(F.CTL).forEach(id => {
       const d = F.CTL[id];
-      const step = F.ROUTE.find(s => s.ctl === id);
+      const step = F.ALL_STEPS.find(s => s.ctl === id);
       const tools = L.toolsByGroup[step.group];
-      const meas = F.ROUTE.find(s => s.measures === id);
+      const meas = F.ALL_STEPS.find(s => s.measures === id);
       for (let k = 0; k < 24; k++) {
         const t = pick(tools);
         const est = C.ctl[id].est[t.id] !== undefined ? C.ctl[id].est[t.id] : d.cNom;

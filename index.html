@@ -13,7 +13,7 @@
 <header class="bar">
   <div class="brand">
     <h1>Wafer가 Fab을 도는 방법</h1>
-    <p>300mm FinFET Fab · MES가 Lot을 115개 Step으로 보내고, OHT가 FOUP를 옮긴다</p>
+    <p>300mm 로직 Fab · FinFET 5nm, GAA 3nm, Planar 28nm 제품이 장비를 나눠 쓴다</p>
   </div>
   <dl class="kpis" id="kpis">
     <div><dt>시뮬 시간</dt><dd id="k-time">0:00</dd></div>
@@ -185,7 +185,7 @@
     </header>
     <div class="dpane" id="d-kpi">
       <dl class="kgrid" id="d-cards"></dl>
-      <section><h3>Step별 WIP 분포</h3><canvas id="d-wip" style="height:170px"></canvas></section>
+      <section><h3>Step별 WIP 분포</h3><canvas id="d-wip" style="height:250px"></canvas></section>
       <div class="two">
         <section><h3>장비 그룹 OEE</h3><canvas id="d-oee" style="height:250px"></canvas></section>
         <section><h3>E10 상태 시간 비율</h3><canvas id="d-e10" style="height:250px"></canvas></section>
@@ -218,12 +218,13 @@
 
   <section class="page pg-learn" id="pg-learn" aria-label="공정 배우기" hidden>
     <header class="page-h">
-      <div><h2>공정 배우기</h2><p>Lot·물류 없이 Wafer 한 장이 거치는 115 Step을 처음부터 재생합니다. Fab 시뮬레이션은 뒤에서 계속 돕니다. Lot 일생 투어는 새 Lot 하나를 따라 여러 메뉴를 오가며 설명합니다.</p></div>
+      <div><h2>공정 배우기</h2><p>Lot·물류 없이 Wafer 한 장이 거치는 Route를 처음부터 재생합니다. 위에서 FinFET 5nm, GAA 3nm, Planar 28nm 중 하나를 고릅니다. Fab 시뮬레이션은 뒤에서 계속 돕니다. Lot 일생 투어는 새 Lot 하나를 따라 여러 메뉴를 오가며 설명합니다.</p></div>
       <button id="btn-tour" class="ctl text primary">Lot 일생 투어 시작</button>
     </header>
     <div class="fl-wrap" id="l-flow">
+    <div class="fl-tech" id="fl-tech" role="group" aria-label="공정 기술"></div>
     <nav class="fl-mods" id="fl-mods" aria-label="공정 구간"></nav>
-    <div class="fl-strip" id="fl-strip" aria-label="115개 Step"></div>
+    <div class="fl-strip" id="fl-strip" aria-label="Route의 Step"></div>
     <p class="fl-mod-desc" id="fl-mod-desc"></p>
     <div class="fl-ctl">
       <button class="ctl text" id="fl-first">처음으로</button>
@@ -265,7 +266,7 @@
 
   <section class="page pg-out" id="pg-out" aria-label="Fab Out" hidden>
     <header class="page-h">
-      <div><h2>Fab Out</h2><p>115 Step과 마지막 WAT까지 마치고 Fab Out Stocker에 들어간 Lot입니다. Lot을 누르면 EDS 테스트, 다이싱, 패키징을 거쳐 칩이 되는 과정을 봅니다.</p></div>
+      <div><h2>Fab Out</h2><p>Route와 마지막 WAT까지 마치고 Fab Out Stocker에 들어간 Lot입니다. Lot을 누르면 EDS 테스트, 다이싱, 패키징을 거쳐 칩이 되는 과정을 봅니다.</p></div>
     </header>
     <dl class="kgrid" id="out-kpi"></dl>
     <ol class="ship" id="ship"></ol>
@@ -346,14 +347,24 @@
         <p>시뮬레이션은 어느 메뉴에 있든 계속 돕니다. Fab 메뉴가 아닐 때는 오른쪽 아래 작은 창에 평면도가 실시간으로 보이고, 누르면 Fab으로 돌아갑니다.</p>
         <ul>
           <li><b>Fab</b> 2D/3D 평면도. 선택한 Lot 카드가 왼쪽 위에 뜹니다.</li>
-          <li><b>Lot 추적</b> Lot 상태, Q-time, E84 타이밍도, 115 Step Route, Wafer 단면, 재진입 경로.</li>
+          <li><b>Lot 추적</b> Lot 상태, Q-time, E84 타이밍도, 제품의 Route, Wafer 단면, 재진입 경로.</li>
           <li><b>물류</b> 반송 명령, OHT, Stocker와 Crane, Sorter, 빈 FOUP.</li>
           <li><b>장비</b> 장비 그룹별 E10 상태와 PM, Batch Furnace, Reticle 위치.</li>
           <li><b>MES·제어</b> CIM 구성도, FDC·R2R·SPC 차트, 로그.</li>
           <li><b>분석</b> WIP 분포·OEE·추세, 병목 스케줄러, 설정 비교 실험.</li>
-          <li><b>공정 배우기</b> 115 Step 공정 흐름(2D 단면·3D 구조), Lot 일생 투어.</li>
+          <li><b>공정 배우기</b> FinFET·GAA·Planar Route 재생(2D 단면·3D 구조), Lot 일생 투어.</li>
           <li><b>Fab Out</b> 완료된 Lot 목록. 누르면 EDS → 다이싱 → 패키징 → 최종 칩.</li>
         </ul>
+      </section>
+      <section>
+        <h3>한 Fab, 세 가지 공정 기술</h3>
+        <p>이 Fab은 세 세대의 로직 제품을 같은 장비로 함께 만듭니다. Lot마다 제품이 정해져 있고, 제품이 따르는 Route가 다릅니다.</p>
+        <ul>
+          <li><b>FinFET 5nm</b> (LGC-5A, AP-5X) 115 Step. 세운 Fin을 Gate가 세 면에서 감쌉니다. Fin·Gate는 SADP, M1은 LELE, EUV 4장.</li>
+          <li><b>GAA 3nm</b> (AP-3G, HPC-3G) 113 Step. Si/SiGe를 번갈아 쌓은 뒤 SiGe를 빼내 나노시트 3장을 Gate가 네 면 모두 감쌉니다. Inner Spacer, 채널 해방, 금속 Gate 자르기(CMG)가 들어가고 EUV가 7장으로 늘어납니다.</li>
+          <li><b>Planar 28nm</b> (PMIC-28, DDI-28) 76 Step. 평평한 채널 위에 Poly/SiON Gate를 그대로 씁니다. LDD·Spacer·이온주입 S/D·실리사이드가 특징이고 EUV 없이 ArF·KrF만 씁니다.</li>
+        </ul>
+        <p>같은 EUV Scanner를 FinFET과 GAA가 나눠 쓰고, Planar는 ArF·KrF Photo와 Implant를 많이 씁니다. 제품마다 Reticle이 따로 있어(5N-, 3N-, 28- 접두어) Reticle 반송과 Setup이 늘어납니다. R2R도 제품별로 따로 학습합니다(예: GAA Gate CD, Inner Spacer Recess, 28nm Gate CD).</p>
       </section>
       <section>
         <h3>8대 공정은 순서가 아니라 종류다</h3>
@@ -403,7 +414,7 @@
       </section>
       <section>
         <h3>공정 흐름</h3>
-        <p><b>공정 배우기</b> 메뉴의 공정 흐름은 Lot·물류와 상관없이 115 Step을 처음부터 순서대로 재생합니다. 단면이 쌓이는 모습(2D) 또는 FinFET 구조(3D)와 각 Step의 세부 단계 애니메이션, 장비 그룹 재방문 횟수를 함께 봅니다. 구간 버튼이나 115칸 띠를 눌러 원하는 곳으로 건너뛸 수 있고, 속도를 늦추거나 ←/→ 키로 한 Step씩 넘길 수 있습니다.</p>
+        <p><b>공정 배우기</b> 메뉴의 공정 흐름은 Lot·물류와 상관없이 고른 공정 기술(FinFET·GAA·Planar)의 Route를 처음부터 순서대로 재생합니다. 단면이 쌓이는 모습(2D) 또는 소자 구조(3D)와 각 Step의 세부 단계 애니메이션, 장비 그룹 재방문 횟수를 함께 봅니다. 구간 버튼이나 Step 띠를 눌러 원하는 곳으로 건너뛸 수 있고, 속도를 늦추거나 ←/→ 키로 한 Step씩 넘길 수 있습니다.</p>
       </section>
       <section>
         <h3>공정 상세</h3>
@@ -424,7 +435,7 @@
       </section>
       <section>
         <h3>단순화한 부분</h3>
-        <p>실제 Step 처리 시간은 수십 분에서 수 시간이고 전체 TAT는 1~3개월입니다. 화면에서는 처리 시간을 수십 초로 압축했습니다. Photo Track과 Scanner는 한 대로 묶었습니다. Route는 FinFET 양산 흐름에서 대표 Step만 남긴 115 Step이고 배선은 Cu 3층입니다. Batch Furnace는 최대 4 Lot인데, WIP가 46 Lot이라 평균 Batch는 1 Lot 남짓입니다. 근거 자료는 docs/research.md에 정리했습니다.</p>
+        <p>실제 Step 처리 시간은 수십 분에서 수 시간이고 전체 TAT는 1~3개월입니다. 화면에서는 처리 시간을 수십 초로 압축했습니다. Photo Track과 Scanner는 한 대로 묶었습니다. Route는 양산 흐름에서 대표 Step만 남긴 것이고(FinFET 115, GAA 113, Planar 76 Step) 배선은 Cu 2~3층입니다. Batch Furnace는 최대 4 Lot인데, WIP가 46 Lot이라 평균 Batch는 1 Lot 남짓입니다. 근거 자료는 docs/research.md에 정리했습니다.</p>
       </section>
     </div>
   </div>
@@ -440,7 +451,7 @@
 <script src="js/charts.js"></script>
 <script src="js/backend.js"></script>
 <script src="js/procdetail.js"></script>
-<script src="js/finfet3d.js"></script>
+<script src="js/device3d.js"></script>
 <script src="js/flow.js"></script>
 <script src="js/dashboard.js"></script>
 <script src="js/amhs.js"></script>

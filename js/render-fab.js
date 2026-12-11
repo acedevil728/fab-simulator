@@ -790,11 +790,11 @@
         (t.cur ? `처리 중 ${t.cur.id} · ${F.curStep(t.cur).name} ${(t.progress * 100).toFixed(0)}%\n` : '') +
         `Load Port ${q}\n` +
         (t.batchCap ? `Batch Furnace — 내부 버퍼 ${t.buffer.map(l => l.id).join(', ') || '없음'}${t.batch ? ` · 처리 중 ${t.batch.length} Lot` : ''}\n` : t.group === 'DIF' ? '낱장 RTA\n' : '') +
-        (t.reticles ? `Reticle ${t.reticles.map(k => (k === t.reticle ? '●' : '') + 'R-' + k.toUpperCase()).join(' ') || '없음'}\n` : '') +
+        (t.reticles ? `Reticle ${t.reticles.map(k => (k === t.reticle ? '●' : '') + F.retName(k)).join(' ') || '없음'}\n` : '') +
         `가동률 ${(t.prdTime / Math.max(1, t.upTime) * 100).toFixed(0)}% · 처리 ${t.moves} Lot\n클릭: 공정 상세`;
     } else if (h.kind === 'lot') {
       const l = h.ref, st = F.curStep(l);
-      text = `${l.id} ${l.product}${l.prio === 'hot' ? ' · Hot Lot' : ''}${l.hold ? ' · Hold' : ''}\n${st ? `다음 ${l.idx + 1}/${l.route.length} ${st.name}` : 'Fab Out'}\n클릭하면 추적합니다`;
+      text = `${l.id} ${l.product}${l.tech && !l.monitor ? ' (' + F.TECHS[l.tech].name + ')' : ''}${l.prio === 'hot' ? ' · Hot Lot' : ''}${l.hold ? ' · Hold' : ''}\n${st ? `다음 ${l.idx + 1}/${l.route.length} ${st.name}` : 'Fab Out'}\n클릭하면 추적합니다`;
     } else if (h.kind === 'veh') {
       const v = h.ref;
       const ko = { idle: '빈 차 순환', toSrc: '픽업하러 이동', toDst: '운반 중', };

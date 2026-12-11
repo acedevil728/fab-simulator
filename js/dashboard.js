@@ -45,16 +45,19 @@
     const k = F.kpis();
     const tput = S.t > 60 ? S.moves / S.t : 0; // 무브/초
     const ctStep = tput > 0 ? k.wip / tput : 0; // 리틀의 법칙: Step당 사이클 타임
-    const raw = F.ROUTE.reduce((a, s) => a + G[s.group].time * F.CFG.procScale, 0) / F.ROUTE.length;
+    const wipLots = S.lots.filter(F.isWip);
+    const allSteps = wipLots.flatMap(l => F.routeOf(l));
+    const raw = allSteps.reduce((a, s) => a + G[s.group].time * F.CFG.procScale, 0) / Math.max(1, allSteps.length);
+    const byTech = t => wipLots.filter(l => l.tech === t).length;
     const xf = raw > 0 && ctStep > 0 ? ctStep / raw : null;
     const gs = groupStats();
     const allPRD = GROUP_ORDER.reduce((a, g) => a + gs[g].st.PRD, 0), allTot = GROUP_ORDER.reduce((a, g) => a + gs[g].tot, 0);
     const cards = [
-      ['WIP', k.wip + ' Lot', 'Fab 안에 있는 Lot (모니터 제외)'],
+      ['WIP', k.wip + ' Lot', F.TECH_ORDER.map(t => `${F.TECHS[t].short} ${byTech(t)}`).join(' · ')],
       ['처리량', (tput * 1000).toFixed(0) + ' 무브', '시뮬 1000초당 Step 완료'],
       ['Step당 사이클', ctStep ? ctStep.toFixed(0) + '초' : '—', 'WIP ÷ 처리량 (리틀의 법칙)'],
       ['X-factor', xf ? xf.toFixed(1) : '—', '사이클 ÷ 순수 처리 시간'],
-      ['예상 TAT', ctStep ? fmtT(ctStep * F.ROUTE.length) : '—', `${F.ROUTE.length} Step 기준`],
+      ['예상 TAT (FinFET)', ctStep ? fmtT(ctStep * F.ROUTE.length) : '—', ctStep ? F.TECH_ORDER.slice(1).map(t => `${F.TECHS[t].short} ${fmtT(ctStep * F.TECHS[t].route.length)}`).join(' · ') : ''],
       ['장비 가동', pct(allPRD / allTot), 'E10 PRD 비율'],
       ['OHT 가동', pct(k.ohtUtil), '작업 중 시간 비율'],
       ['Fab Out', k.out + ' Lot', k.yield ? `예측 Yield 평균 ${(k.yield * 100).toFixed(1)}%` : '']
@@ -69,30 +72,36 @@
   }
   function drawWip() {
     const { x: c, W, H } = fit($('d-wip'));
-    const n = F.ROUTE.length;
-    const cnt = new Array(n).fill(0), hot = new Array(n).fill(0), hold = new Array(n).fill(0);
-    S.lots.filter(F.isWip).forEach(l => {
-      const st = F.curStep(l);
-      const i = st && st.no ? st.no - 1 : Math.min(n - 1, l.xsNo);
-      cnt[i]++; if (l.prio === 'hot') hot[i]++; if (l.hold) hold[i]++;
+    const rows = F.TECH_ORDER.map(t => {
+      const R = F.TECHS[t].route, n = R.length;
+      const cnt = new Array(n).fill(0), hold = new Array(n).fill(0);
+      S.lots.filter(l => F.isWip(l) && l.tech === t).forEach(l => {
+        const st = F.curStep(l);
+        const i = st && st.no ? st.no - 1 : Math.min(n - 1, l.xsNo);
+        cnt[i]++; if (l.hold) hold[i]++;
+      });
+      return { t, R, n, cnt, hold, tot: cnt.reduce((a, b) => a + b, 0) };
     });
-    const max = Math.max(3, ...cnt);
-    const left = 26, bw = (W - left - 6) / n, ph = H - 34;
-    c.font = `500 10px ${FONT}`; c.fillStyle = '#8C98A4';
-    for (let v = 0; v <= max; v += Math.ceil(max / 3)) { const y = 6 + ph - v / max * ph; c.fillText(v, 4, y + 3); c.strokeStyle = '#EEF1F3'; c.beginPath(); c.moveTo(left, y); c.lineTo(W - 6, y); c.stroke(); }
-    F.ROUTE.forEach((s, i) => {
-      const x = left + i * bw;
-      c.fillStyle = '#F3F5F7'; c.fillRect(x + 0.5, 6, bw - 1, ph);
-      if (!cnt[i]) return;
-      const h = cnt[i] / max * ph;
-      c.fillStyle = G[s.group].color; c.fillRect(x + 0.5, 6 + ph - h, bw - 1, h);
-      if (hold[i]) { c.fillStyle = '#E26A1B'; c.fillRect(x + 0.5, 6 + ph - h, bw - 1, 3); }
+    const max = Math.max(2, ...rows.flatMap(r => r.cnt));
+    const left = 96, top = 4, rowH = (H - top - 18) / rows.length, ph = rowH - 12;
+    const bw = (W - left - 6) / Math.max(...rows.map(r => r.n));
+    rows.forEach((r, k) => {
+      const y0 = top + k * rowH;
+      const T = F.TECHS[r.t];
+      c.fillStyle = T.color; c.fillRect(4, y0 + 2, 4, ph);
+      c.fillStyle = '#1E2A36'; c.font = `600 11px ${FONT}`; c.fillText(T.name, 12, y0 + 12);
+      c.fillStyle = '#8C98A4'; c.font = `500 10px ${FONT}`; c.fillText(`${r.tot} Lot · ${r.n} Step`, 12, y0 + 25);
+      r.R.forEach((s, i) => {
+        const x = left + i * bw;
+        c.fillStyle = '#F3F5F7'; c.fillRect(x + 0.5, y0, bw - 1, ph);
+        if (!r.cnt[i]) return;
+        const h = r.cnt[i] / max * ph;
+        c.fillStyle = G[s.group].color; c.fillRect(x + 0.5, y0 + ph - h, bw - 1, h);
+        if (r.hold[i]) { c.fillStyle = '#E26A1B'; c.fillRect(x + 0.5, y0 + ph - h, bw - 1, 3); }
+      });
     });
-    // 구간 표시
-    const seg = [['Fin', 'clean0'], ['STI', 'liner'], ['Well', 'nw_ph'], ['Dummy Gate', 'pg_clean'], ['S/D Epi', 'nsd_ph'], ['RMG', 'dp_rm'], ['Contact', 'ild1'], ['M1', 'imd1'], ['M2', 'imd2'], ['M3', 'imd3']];
-    c.fillStyle = '#5D6A77'; c.font = `500 10.5px ${FONT}`;
-    seg.forEach(([name, key]) => { const i = F.STEP_NO[key] - 1; const x = left + i * bw; c.fillRect(x, H - 26, 1, 8); c.fillText(name, x + 3, H - 17); });
-    c.fillStyle = '#8C98A4'; c.fillText('Step →  (막대 색 = 다음 장비 그룹, 위 주황 = Hold 포함)', left, H - 3);
+    c.fillStyle = '#8C98A4'; c.font = `500 10.5px ${FONT}`;
+    c.fillText('Step →  (줄마다 그 공정 기술의 Route, 막대 색 = 다음 장비 그룹, 위 주황 = Hold 포함)', left, H - 4);
   }
   function drawOee(gs) {
     const { x: c, W, H } = fit($('d-oee'));
@@ -166,7 +175,7 @@
     const locs = ['LIB', ...[...(L.toolsByGroup.EUV || []), ...(L.toolsByGroup.PHO || [])].map(t => t.id)];
     $('d-ret').innerHTML = locs.map(loc => {
       const t = L.toolById[loc];
-      const rs = (byLoc[loc] || []).map(r => `<span class="ret ${t && t.reticle === r.key ? 'on' : ''}" title="반송 ${r.moves}회">R-${r.key.toUpperCase()}</span>`).join('');
+      const rs = (byLoc[loc] || []).map(r => `<span class="ret ${t && t.reticle === r.key ? 'on' : ''}" title="반송 ${r.moves}회">${F.retName(r.key)}</span>`).join('');
       return `<div class="rl"><b>${loc === 'LIB' ? 'Reticle Stocker' : loc}</b>${rs || '<span class="hint">비어 있음</span>'}</div>`;
     }).join('') + `<p class="hint">Reticle은 한 장씩입니다. 다른 Scanner에 있으면 Reticle 포드로 옮기고(5~7s), 그 Scanner가 지금 쓰는 중이면 끝날 때까지 기다립니다. Scanner마다 내부 슬롯 ${F.CFG.retSlots}개. 진한 색이 스테이지에 올라간 Reticle. 반송 ${S.stats.retMoves}회, 대기 ${S.stats.retWaits}회.</p>`;
   }
@@ -180,7 +189,7 @@
       const y = 6 + i * rowH;
       c.fillStyle = G[t.group].color; c.fillRect(left - 64, y + 4, 4, rowH - 8);
       c.fillStyle = '#1E2A36'; c.fillText(t.id, left - 56, y + rowH / 2 + 1);
-      c.fillStyle = '#8C98A4'; c.font = `500 9px ${FONT}`; c.fillText(t.reticle ? 'R-' + t.reticle.toUpperCase() : '', left - 56, y + rowH / 2 + 11); c.font = `500 10.5px ${FONT}`;
+      c.fillStyle = '#8C98A4'; c.font = `500 9px ${FONT}`; c.fillText(t.reticle ? F.retName(t.reticle) : '', left - 56, y + rowH / 2 + 11); c.font = `500 10.5px ${FONT}`;
       if (!F.toolUp(t)) { c.fillStyle = t.state === 'ENG' ? 'rgba(142,89,201,.18)' : 'rgba(224,49,49,.12)'; c.fillRect(left, y + 3, Math.min(horizon, Math.max(0, (t.downUntil || S.t + 30) - S.t)) * sx, rowH - 6); c.fillStyle = '#E03131'; c.fillText(t.state, left + 4, y + rowH / 2 + 4); }
       if (t.cur) {
         const rem = Math.max(0, t.phaseT - S.t);

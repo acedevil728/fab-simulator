@@ -324,6 +324,60 @@
     qual_meas: ['metro', { kind: 'qual' }]
   };
   for (let i = 1; i <= 11; i++) MAP['s' + i] = ['strip', {}];
+  // GAA·Planar에만 있는 Step (같은 이름에 같은 장비 그룹이면 위의 FinFET 정의를 그대로 쓴다)
+  const KR = { litho: 'KrF', dose: 25 }, AR = { litho: 'ArF', dose: 30 };
+  Object.assign(MAP, {
+    'gaa.sl_pre': ['clean', { kind: 'hf', cond: 'HF : H₂O = 1:100', desc: 'Native Oxide를 벗겨야 Epi가 아래 결정을 그대로 이어 자란다. 이 순간부터 Q-time이 흐른다.' }],
+    'gaa.sl_epi': ['epi', { gas: 'SiH₄ ↔ SiH₄ + GeH₄ 번갈아 (Ge 25~30%)', temp: '600~650°C', desc: 'SiGe 8nm와 Si 6~8nm를 세 쌍 번갈아 키운다. 온도가 높으면 Ge가 퍼져 층 경계가 흐려진다.', cap: '맨 위는 Si 층' }],
+    'gaa.sl_meas': ['metro', { kind: 'cd' }],
+    'gaa.liner': ['ald', { temp: '~300°C', prec: 'BTBAS', react: 'O₃', thk: '약 2nm SiO₂', cycles: '약 20', desc: '고온 산화 대신 저온 ALD로 보호막을 입힌다 — Si/SiGe 층이 섞이지 않게.' }],
+    'gaa.fin_etch': ['etch', { film: 'Si/SiGe 적층 + 아래 Si (깊이 약 110nm)', gas: 'HBr / Cl₂ / O₂', stop: '시간 제어', desc: '적층 여섯 층과 아래 실리콘을 한 번에 수직으로 판다. SiGe가 옆으로 더 깎이지 않게 조건을 맞춘다.' }],
+    'gaa.dox': ['furnace', { temp: '~400°C', proc: 'Dummy Oxide Dep (저온)', cond: '얇은 SiO₂ 약 2nm', anim: 'depF' }],
+    'gaa.sd_rec': ['etch', { film: 'S/D 자리의 적층 전체', gas: 'HBr / Cl₂', stop: '시간 제어', desc: 'Gate와 Spacer 아래만 남기고 적층을 바닥까지 판다. 시트 끝이 드러난다.' }],
+    'gaa.is_rec': ['etch', { film: 'SiGe 측면 Recess (약 6nm)', gas: 'HCl 기상 또는 CF₄/O₂ 원격 플라즈마', iso: true, stop: 'Si (높은 선택비)', desc: 'Si는 그대로 두고 SiGe만 옆으로 깎는다. R2R이 Recess 시간으로 깊이를 맞춘다 — 너무 깊으면 Gate가 짧아지고, 얕으면 Gate와 S/D 사이 용량이 커진다.' }],
+    'gaa.is_dep': ['ald', { temp: '~400°C', prec: '실리콘 전구체', react: 'NH₃ 플라즈마', thk: '약 6nm SiN', cycles: '약 60', desc: '옆으로 파인 좁은 틈까지 빈틈없이 채운다.' }],
+    'gaa.is_etch': ['etch', { film: 'Inner Spacer 막 (틈 바깥)', gas: '원격 플라즈마 (등방성)', iso: true, stop: 'Si 시트 끝', desc: '틈 안의 막만 남기고 걷어 낸다. 남은 SiN이 나중에 Gate 금속과 S/D를 갈라 놓는다.' }],
+    'gaa.ch_rel': ['etch', { film: 'Gate 자리의 SiGe 희생층', gas: 'HCl 기상 또는 과산화 계열 습식', iso: true, stop: 'Si 시트·Inner Spacer', desc: 'SiGe만 녹여 Si 시트를 공중에 띄운다(Channel Release). 시트가 서로 달라붙지 않게 건조 조건이 중요하다.' }],
+    'gaa.gcut_ph': ['photo', { litho: 'EUV', dose: 46 }],
+    'gaa.gcut_etch': ['etch', { film: '금속 Gate (W·일함수 금속)', gas: 'Cl₂ / BCl₃', stop: 'STI Oxide', desc: '완성된 금속 Gate를 셀 경계에서 자른다(Cut Metal Gate).' }],
+    'gaa.gcut_fill': ['cvd', { gas: 'SiH₄ + NH₃', temp: '400°C', plasma: true, proc: 'SiN Dep', cond: '잘린 틈을 절연막으로 채움' }],
+    'gaa.m1_ph': ['photo', { litho: 'EUV', dose: 48 }],
+    'gaa.m1_ovl': ['metro', { kind: 'overlay' }],
+    'gaa.m1_etch': ['etch', { film: 'low-k M1 Trench', gas: 'C₄F₈ / N₂ / Ar (저손상)', stop: 'SiCN Etch 정지막' }],
+    'planar.hm': ['furnace', { temp: '780°C', proc: 'SiN Dep (LPCVD)', cond: 'SiH₂Cl₂ + NH₃, 약 100nm', desc: 'STI Etch와 CMP의 정지막', anim: 'depF' }],
+    'planar.sti_ph': ['photo', { litho: 'ArF', dose: 28 }],
+    'planar.sti_cd': ['metro', { kind: 'cd' }],
+    'planar.sti_etch': ['etch', { film: 'Si STI Trench (깊이 약 300nm)', gas: 'HBr / Cl₂ / O₂', stop: '시간 제어', desc: 'Active 밖을 파서 소자끼리 전기적으로 떼어 놓는다.' }],
+    'planar.liner': ['furnace', { temp: '1000°C', proc: 'Liner Oxidation', cond: '건식 O₂, 약 10nm', desc: 'Trench 모서리를 둥글게 해 전계가 몰리지 않게 한다.', anim: 'oxide' }],
+    'planar.sti_fill': ['cvd', { gas: 'SiH₄ + O₂ (HDP)', temp: '400°C', plasma: true, proc: 'HDP Oxide Dep', cond: 'Dep과 스퍼터를 동시에', desc: '고밀도 플라즈마가 쌓으면서 입구를 깎아 Trench를 빈틈없이 채운다.' }],
+    'planar.hm_rm': ['clean', { kind: 'hf', cond: 'H₃PO₄ 160°C', desc: '뜨거운 인산이 SiN만 녹인다.' }],
+    'planar.gox': ['furnace', { temp: '800°C', proc: 'Gate Oxidation + 플라즈마 질화', cond: 'O₂ → N₂ 플라즈마, 약 1.5nm SiON', desc: '질소를 넣어 얇아도 누설과 붕소 침투를 막는다.', anim: 'oxide' }],
+    'planar.poly': ['furnace', { temp: '620°C', proc: 'Poly Dep (LPCVD)', cond: 'SiH₄, 약 80nm', desc: '이 Poly가 끝까지 Gate로 남는다.', anim: 'depF' }],
+    'planar.g_ph': ['photo', { litho: 'ArF', dose: 31 }],
+    'planar.g_etch': ['etch', { film: 'Poly Gate', gas: 'HBr / Cl₂ / O₂', stop: 'SiON (선택비 매우 높게)', endpoint: 'Poly → Oxide 전환 시 발광 변화', desc: '1.5nm 산화막을 뚫지 않고 멈춰야 한다.' }],
+    'planar.nldd_ph': ['photo', KR], 'planar.pldd_ph': ['photo', KR], 'planar.nsd_ph': ['photo', KR], 'planar.psd_ph': ['photo', KR],
+    'planar.nldd_imp': ['implant', { gas: 'AsH₃', ion: 'As⁺ (비소)', energy: '1~3 keV', dose: '약 1×10¹⁵ /cm²' }],
+    'planar.pldd_imp': ['implant', { gas: 'BF₃', ion: 'BF₂⁺', energy: '1~3 keV', dose: '약 1×10¹⁵ /cm²' }],
+    'planar.sp_dep': ['cvd', { gas: 'TEOS / SiH₂Cl₂ + NH₃', temp: '~600°C', proc: 'Oxide/SiN Spacer Dep', cond: '약 30nm' }],
+    'planar.sp_etch': ['etch', { film: 'Spacer 막 윗면·바닥', gas: 'CF₄ / CHF₃ / Ar', stop: 'Si·Poly', desc: '평평한 곳만 깎여 Gate 옆벽에 Spacer가 남는다.' }],
+    'planar.nsd_imp': ['implant', { gas: 'AsH₃', ion: 'As⁺ (비소)', energy: '10~20 keV', dose: '약 3×10¹⁵ /cm²' }],
+    'planar.psd_imp': ['implant', { gas: 'BF₃', ion: 'B⁺ (붕소)', energy: '수 keV', dose: '약 3×10¹⁵ /cm²' }],
+    'planar.sd_ann': ['rta', { proc: 'Spike Anneal', cond: '1050°C, 정점에서 1초 미만', desc: '도펀트를 활성화하되 옆으로 퍼지는 것은 최소로.' }],
+    'planar.sal_pre': ['clean', { kind: 'hf', cond: '희석 HF', desc: 'Native Oxide가 남으면 실리사이드가 고르게 생기지 않는다. Q-time 시작.' }],
+    'planar.sal_dep': ['pvd', { b: ['NiPt Dep', 'NiPt PVD 약 10nm', 'Pt가 NiSi를 열에 안정하게 한다.'] }],
+    'planar.sal_ann': ['rta', { proc: '실리사이드 Anneal', cond: '약 300°C → 450°C 2단계', desc: 'Ni가 Si와 닿은 곳에서만 NiSi가 된다.' }],
+    'planar.sal_strip': ['clean', { kind: 'hf', cond: 'SPM 계열 약액', desc: '반응하지 않은 금속만 녹여 낸다 — 마스크 없이 정렬되는 Salicide.' }],
+    'planar.ct_ph': ['photo', AR],
+    'planar.ct_ovl': ['metro', { kind: 'overlay' }],
+    'planar.ct_etch': ['etch', { film: 'Contact (ILD Oxide → CESL)', gas: 'C₄F₆ / Ar / O₂', stop: 'CESL → 실리사이드', desc: 'CESL에서 한 번 멈춘 뒤 얇게 뚫어 실리사이드를 상하지 않게 한다.' }],
+    'planar.ct_bar': ['pvd', { b: ['Ti Dep', 'Ti PVD 수 nm', '접촉 저항을 낮춘다.'], s: ['TiN Barrier', 'TiN CVD', 'WF₆가 아래로 스며들지 않게'] }],
+    'planar.ct_fill': ['mcvd', { temp: '400°C', nuc: ['핵생성층', 'WF₆ + SiH₄', '얇은 W 씨앗층'], bulk: ['벌크 W 충전', 'WF₆ + H₂', 'Contact 구멍을 텅스텐으로 채운다.'] }],
+    'planar.ct_cmp': ['cmp', { s1: 'W 슬러리', s2: 'Barrier 슬러리' }],
+    'planar.m1_ph': ['photo', AR],
+    'planar.m1_etch': ['etch', { film: 'low-k M1 Trench', gas: 'C₄F₈ / N₂ / Ar', stop: 'SiCN' }]
+  });
+  // FinFET Step 중 이름(raw)과 장비 그룹이 같은 것
+  const sameFin = st => { if (!st.raw || st.tech === 'finfet') return null; const f = F.ROUTE.find(r => r.raw === st.raw); return f && f.group === st.group ? MAP[st.raw] : null; };
   const GROUP_DEFAULT = {
     DIF: ['furnace', { proc: '열처리', cond: '모니터 조건' }], CLN: ['clean', {}], PHO: ['photo', { litho: 'ArF' }], EUV: ['photo', { litho: 'EUV' }],
     ETC: ['etch', { film: '모니터 막', gas: '표준 가스' }], IMP: ['implant', { gas: 'BF₃', ion: 'B⁺', energy: '표준', dose: '표준' }], SRT: ['sorter', {}],
@@ -332,7 +386,7 @@
   const TPL_NAME = { photo: 'Photo (Track + Scanner)', etch: '플라즈마 Etch (클러스터 툴)', strip: 'PR 제거·Clean', clean: 'Wet Clean', furnace: 'Batch Furnace', rta: '급속 열처리 (RTA)', cvd: 'CVD', ald: 'ALD (원자층 Dep)', epi: '선택적 Epi 성장', implant: 'Implant', pvd: 'PVD (스퍼터)', mcvd: '금속 CVD', ecp: '구리 전해Plating', cmp: 'CMP', metro: 'Metrology·검사', sorter: 'Wafer Sorter' };
 
   function subSteps(st) {
-    let m = MAP[st.key];
+    let m = MAP[st.key] || sameFin(st);
     if (st.measures && !m) m = ['metro', { kind: /OVL/.test(st.measures) ? 'overlay' : st.measures === 'DEFECT' ? 'defect' : st.measures === 'WAT-VTH' ? 'wat' : 'cd' }];
     if (st.qualFor && !st.pin) m = MAP.qual_meas;
     if (!m) m = GROUP_DEFAULT[st.group];
@@ -609,7 +663,7 @@
     D.tool = tool;
     D.lotId = tool.cur ? tool.cur.id : null;
     const cur = tool.cur && F.curStep(tool.cur);
-    const list = F.ROUTE.filter(s => s.group === tool.group);
+    const list = F.ALL_STEPS.filter(s => s.group === tool.group);
     setStep(cur || list[0] || F.ROUTE[0]);
     show();
   }
@@ -623,13 +677,13 @@
     if (!e.target.checked && D.pausedByMe) { F.setPaused(false); D.pausedByMe = false; }
   });
   $('sd-speed').addEventListener('change', e => { D.dur = +e.target.value; D.t0 = performance.now(); });
-  $('sd-pick').addEventListener('change', e => { const st = F.ROUTE[+e.target.value]; if (st) setStep(st); });
+  $('sd-pick').addEventListener('change', e => { const st = F.ALL_STEPS[+e.target.value]; if (st) setStep(st); });
   $('sd-close').addEventListener('click', () => dlg.close());
   $('sd-play').addEventListener('click', () => { D.play = !D.play; $('sd-play').textContent = D.play ? '❚❚' : '▶'; D.t0 = performance.now(); });
   $('sd-follow').addEventListener('change', e => (D.follow = e.target.checked));
   $('sd-follow').checked = false;
   $('sd-steps').addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; D.i = +li.dataset.i; D.t0 = performance.now(); D.play = false; $('sd-play').textContent = '▶'; renderSub(); });
-  const routeOf = () => { const l = D.lotId && F.lotById(D.lotId); return l ? l.route : F.ROUTE; };
+  const routeOf = () => { const l = D.lotId && F.lotById(D.lotId); return l ? l.route : F.routeOf(D.step.tech || 'finfet'); };
   function nav(d) {
     const r = routeOf();
     let i = r.indexOf(D.step);
@@ -644,13 +698,14 @@
   function render() {
     const s = D.step, g = G[s.group];
     $('sd-title').textContent = `${s.no ? s.no + '. ' : ''}${s.name}`;
-    $('sd-sub').innerHTML = `<span class="chip" style="background:${g.color}">${g.name}</span> ${TPL_NAME[D.tpl] || ''} · 8대 분류: ${CATS[s.cat] ? CATS[s.cat].name : '—'} · 실제 소요 약 ${s.real || '—'}${s.rework ? ' · <b class="rwk">끼어든 Step</b>' : ''}`;
+    const T = F.TECHS[s.tech || 'finfet'];
+    $('sd-sub').innerHTML = `<span class="tech-chip" style="background:${T.color}">${T.name}</span> <span class="chip" style="background:${g.color}">${g.name}</span> ${TPL_NAME[D.tpl] || ''} · 8대 분류: ${CATS[s.cat] ? CATS[s.cat].name : '—'} · 실제 소요 약 ${s.real || '—'}${s.rework ? ' · <b class="rwk">끼어든 Step</b>' : ''}`;
     $('sd-detail').textContent = s.detail || '';
     $('sd-steps').innerHTML = D.list.map((x, i) => `<li data-i="${i}"><b>${x.name}</b><small>${x.module || ''}</small></li>`).join('');
     // 같은 장비 그룹이 맡는 Step 고르기
-    const grpSteps = F.ROUTE.map((r, i) => [r, i]).filter(([r]) => r.group === s.group);
-    $('sd-pick').innerHTML = grpSteps.map(([r, i]) => `<option value="${i}" ${r.key === s.key && !s.rework ? 'selected' : ''}>${r.no}. ${r.name}</option>`).join('') + (s.rework || !s.no ? `<option selected>${s.name}</option>` : '');
-    $('sd-pick-cap').textContent = `${G[s.group].name} 장비가 맡는 Step ${grpSteps.length}개`;
+    const grpSteps = F.ALL_STEPS.map((r, i) => [r, i]).filter(([r]) => r.group === s.group);
+    $('sd-pick').innerHTML = F.TECH_ORDER.map(t => `<optgroup label="${F.TECHS[t].name}">` + grpSteps.filter(([r]) => r.tech === t).map(([r, i]) => `<option value="${i}" ${r.key === s.key && !s.rework ? 'selected' : ''}>${r.no}. ${r.name}</option>`).join('') + '</optgroup>').join('') + (s.rework || !s.no ? `<option selected>${s.name}</option>` : '');
+    $('sd-pick-cap').textContent = `${G[s.group].name} 장비가 맡는 Step: ${F.TECH_ORDER.map(t => `${F.TECHS[t].short} ${grpSteps.filter(([r]) => r.tech === t).length}`).join(' · ')}`;
     $('sd-info').innerHTML = (D.tool ? toolHtml(D.tool) : '') + infoHtml(s);
     renderSub();
   }
@@ -674,7 +729,7 @@
       <div><dt>Load Port</dt><dd>${ports}</dd></div>
       <div><dt>PM 카운터</dt><dd>${t.wafersPM}/${t.pmLimit}장 (${Math.round(t.wafersPM / t.pmLimit * 100)}%)</dd></div>
       <div><dt>FDC</dt><dd>${fdc}</dd></div>
-      ${t.reticle ? `<div><dt>장착 Reticle</dt><dd>R-${t.reticle.toUpperCase()}</dd></div>` : ''}
+      ${t.reticle ? `<div><dt>장착 Reticle</dt><dd>${F.retName(t.reticle)}</dd></div>` : ''}
       <div><dt>가동률</dt><dd>${Math.round(t.prdTime / Math.max(1, t.upTime) * 100)}% · 처리 ${t.moves} Lot</dd></div>
     </dl></div>`;
   }

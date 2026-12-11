@@ -29,7 +29,19 @@
   장비 그룹별로 모아 둔 **잡샵(job shop)형 베이 구조**를 쓴다.
 - 세정(Clean), CMP(평탄화), 계측·검사(Metrology)는 8대 공정 분류에 따로 들어가지 않지만 실제 방문 횟수는 매우 많다.
 
-## 2. 시뮬레이터에 넣은 공정 라우트 (FinFET, 115 스텝)
+## 2. 시뮬레이터에 넣은 공정 라우트
+
+한 Fab에서 세 공정 기술을 함께 돌린다. 실제 로직 Fab도 여러 세대 제품을 같은 장비로 섞어 만든다.
+
+| 공정 기술 | Step | 이 시뮬레이터에서 넣은 특징 |
+|---|---|---|
+| FinFET 5nm | 115 | 아래 2.1 |
+| GAA 3nm (나노시트) | 113 | Si/SiGe 3쌍 Superlattice Epi(저온) → 시트 SADP·적층 Etch → 저온 라이너·Anneal → Gate EUV 단일 노광 → S/D 적층 Recess → SiGe 측면 Recess·Inner Spacer ALD·Etch-back → Epi → Dummy 제거 → SiGe 선택 제거(채널 해방) → 시트를 감싸는 HfO₂·일함수 금속 → 금속 Gate 자르기(CMG, EUV) → Contact·M1·Via1·M2 EUV. EUV 7장 |
+| Planar 28nm (Poly/SiON) | 76 | Pad Oxide·LPCVD Nitride → STI Etch·HDP Fill·CMP·인산 Strip → Well → SiON Gate(플라즈마 질화)·Poly → LDD 주입 → Spacer → N+/P+ S/D 주입·Spike Anneal → NiPt Dep·실리사이드 Anneal·미반응 금속 Strip → CESL·ILD·W Contact → Cu 2층. Photo는 ArF·KrF만 |
+
+GAA 순서는 공개 발표·리뷰 논문의 일반적인 나노시트 흐름(Superlattice → Inner Spacer → Channel Release → RMG)을 따랐고, 28nm는 Gate-First Poly/SiON 저전력 공정(LP 계열)의 교과서 흐름을 따랐다. 두 Route 모두 대표 Step만 남겼다.
+
+### 2.1 FinFET (115 스텝)
 
 처음 버전은 교과서형 플래너 CMOS(85스텝)였고, 지금은 FinFET 흐름으로 바꿨다.
 핀과 게이트는 SADP(맨드릴 옆벽 스페이서로 피치를 절반으로), M1은 LELE(두 번 노광·두 번 식각),
@@ -224,7 +236,7 @@ VM은 "참값 + 작은 오차"로 근사했다. FDC 센서는 그룹당 대표 �
   반송 속도는 실제 비율에 가깝게 두었으므로, 화면에서 반송이 공정만큼 오래 걸려 보이는 것은 압축 때문이다.
 - 배치 퍼니스는 최대 4랏으로 두었다. WIP가 46랏이라 같은 스텝 랏이 동시에 모이기 어려워 평균 배치는 1랏 남짓이다(실제 팹은 스텝당 WIP가 훨씬 많다).
 - 포토는 트랙(코터/디벨로퍼)과 스캐너가 인라인으로 붙은 한 대의 장비로 표현했다.
-- FinFET 라우트는 실제 양산 흐름(수백~천 스텝)에서 대표 스텝만 남긴 것이다. 할로·LDD 주입, 다수의 세정·계측, M4 이상 배선은 생략했다.
+- 세 라우트 모두 실제 양산 흐름(수백~천 스텝)에서 대표 스텝만 남긴 것이다. 제품 비율은 FinFET 5 : GAA 3 : Planar 3으로 고정했다. 할로·LDD 주입, 다수의 세정·계측, M4 이상 배선은 생략했다.
 - 단면도는 개념도다. 치수 비율은 실제와 다르고, 핀 방향 단면에 핀 4개짜리 게이트 방향 단면을 작게 곁들였다.
 - STB/UTB(레일 아래·옆 선반)는 베이 스토커로 합쳤다.
 - 장비 내부의 웨이퍼 흐름(로드락 → 트랜스퍼 챔버 → 챔버 4개 병렬, 트랙 모듈 순서 등)은 장비 종류별 대표 구조를 단순화한 것이다.

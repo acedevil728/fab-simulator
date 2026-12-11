@@ -42,7 +42,7 @@
     const curIdx = past.length - (lot.state === 'PROC' ? 1 : 0);
     const future = lot.route.slice(lot.idx + (lot.state === 'PROC' ? 1 : 0)).map(s => ({ g: s.group, rw: !!s.rework, name: s.name, future: true }));
     const pts = [...past, ...future];
-    const n = Math.max(pts.length, F.ROUTE.length);
+    const n = Math.max(pts.length, F.routeOf(lot).length);
     const xOf = i => left + 6 + (i / (n - 1)) * (pw - 12);
     lastPts = { xOf, past, n: pts.length };
 
@@ -101,7 +101,8 @@
     let step;
     if (best < past.length) {
       const tr = lot.trace[best];
-      step = (tr.no && F.ROUTE[tr.no - 1]) || lot.route.find(s => s.name === tr.name) || F.ROUTE.find(s => s.group === tr.group);
+      const R = F.routeOf(lot);
+      step = (tr.no && R[tr.no - 1]) || lot.route.find(s => s.name === tr.name) || R.find(s => s.group === tr.group);
     } else step = lot.route[lot.idx + (lot.state === 'PROC' ? 1 : 0) + (best - past.length)];
     if (step) F.stepDetail.open(step, lot);
   });

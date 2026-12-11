@@ -136,8 +136,8 @@
   document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => $(b.dataset.act === 'oht' ? 'btn-oht' : 'btn-alarm').click()));
   $('btn-xs3d').addEventListener('click', () => {
     const l = F.lotById(F.selected);
-    const i = l ? Math.min(F.ROUTE.length - 1, l.xsNo) : 0;
-    F.flow.open(i, { mode: '3d', play: false });
+    const i = l ? Math.min(F.routeOf(l).length - 1, l.xsNo) : 0;
+    F.flow.open(i, { mode: '3d', play: false, tech: l && !l.monitor ? l.tech : undefined });
   });
   $('btn-alarm').addEventListener('click', () => {
     const t = F.forceDown();
@@ -231,12 +231,13 @@
     const st = F.curStep(l);
     $('lot-id').innerHTML = `${l.id}${l.prio === 'hot' ? '<span class="badge hot">Hot Lot</span>' : ''}${l.hold ? '<span class="badge hold">Hold</span>' : ''}`;
     const rel = l.parent ? ` · Mother Lot <span class="rel" data-l="${l.parent}">${l.parent}</span>` : l.children && l.children.length ? ` · Child Lot ${l.children.map(c => `<span class="rel" data-l="${c}">${c}</span>`).join(' ')}` : '';
-    const subHtml = `${l.monitor ? 'PM 인증 모니터 Lot' : l.product} · ${l.carrier} · Wafer ${l.wafers}장${rel}`;
+    const techChip = l.monitor ? '' : `<span class="tech-chip" style="background:${F.TECHS[l.tech].color}">${F.TECHS[l.tech].name}</span> `;
+    const subHtml = `${techChip}${l.monitor ? 'PM 인증 모니터 Lot' : l.product} · ${l.carrier} · Wafer ${l.wafers}장${rel}`;
     if ($('lot-sub').dataset.h !== subHtml) { $('lot-sub').innerHTML = subHtml; $('lot-sub').dataset.h = subHtml; }
     const stHtml = (STATE_TEXT[l.state] || (() => l.state))(l);
     $('lot-state').innerHTML = stHtml;
     $('lc-id').innerHTML = `${l.id}${l.prio === 'hot' ? '<span class="badge hot">Hot Lot</span>' : ''}${l.hold ? '<span class="badge hold">Hold</span>' : ''}`;
-    $('lc-step').textContent = st ? `${l.idx + 1}/${l.route.length} · ${st.name}` : '모든 Step 완료';
+    $('lc-step').textContent = `${l.monitor ? '모니터' : F.TECHS[l.tech].short} · ` + (st ? `${l.idx + 1}/${l.route.length} · ${st.name}` : '모든 Step 완료');
     $('lc-state').innerHTML = stHtml;
     $('btn-hot').classList.toggle('active', l.prio === 'hot');
     $('btn-hot').textContent = l.prio === 'hot' ? 'Hot Lot 해제' : 'Hot Lot 지정';
@@ -273,7 +274,8 @@
       }).join('');
       const cur = ol.children[Math.min(l.idx, l.route.length - 1)];
       if (cur) ol.scrollTop = Math.max(0, cur.offsetTop - ol.offsetTop - 80);
-      $('steps-cap').textContent = `${l.route.length} Step${l.route.length > F.ROUTE.length ? ` (Rework로 ${l.route.length - F.ROUTE.length} Step 추가)` : ''} · 실제 소요 ${st ? st.real : '—'}`;
+      const base = l.monitor ? l.route.length : F.routeOf(l).length;
+      $('steps-cap').textContent = `${l.monitor ? '' : F.TECHS[l.tech].name + ' · '}${l.route.length} Step${l.route.length > base ? ` (Rework로 ${l.route.length - base} Step 추가)` : ''} · 실제 소요 ${st ? st.real : '—'}`;
     }
     if (st) {
       $('xs-cap').textContent = `${l.xsNo}번 Step까지 완료 · ${l.state === 'PROC' ? '처리 중: ' : '다음: '}${st.name} — ${st.detail || CATS[st.cat].name}`;
@@ -414,12 +416,12 @@
     const ct = S.done.map(l => (l.endT || S.t) - l.startT);
     const avg = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
     $('out-kpi').innerHTML = [
-      ['Fab Out', n + ' Lot', `Wafer ${S.done.reduce((a, l) => a + l.wafers, 0)}장`],
+      ['Fab Out', n + ' Lot', F.TECH_ORDER.map(t => `${F.TECHS[t].short} ${S.done.filter(l => l.tech === t).length}`).join(' · ')],
       ['예측 Yield', ys.length ? (avg(ys) * 100).toFixed(1) + '%' : '—', 'YMS: WAT·Metrology·Defect 이력 기반'],
       ['평균 Fab 체류', n ? fmtT(avg(ct)) : '—', '투입 → Fab Out (시뮬 시간)'],
       ['평균 Rework', n ? avg(S.done.map(l => l.reworks)).toFixed(1) + '회' : '—', `장비 방문 평균 ${n ? Math.round(avg(S.done.map(l => l.trace.length))) : '—'}회`]
     ].map(([a, b, c]) => `<div><dt>${a}</dt><dd>${b}</dd><small>${c}</small></div>`).join('');
-    $('ship').innerHTML = n ? [...S.done].reverse().map(l => `<li data-l="${l.id}"><div class="sh-top"><b>${l.id}</b><span class="sh-y">${l.predYield ? (l.predYield * 100).toFixed(1) + '%' : ''}</span></div><span class="hint">${l.product} · ${l.carrier} · Wafer ${l.wafers}장</span><dl><div><dt>Fab 체류</dt><dd>${fmtT((l.endT || S.t) - l.startT)}</dd></div><div><dt>장비 방문</dt><dd>${l.trace.length}회</dd></div><div><dt>Rework</dt><dd>${l.reworks}회</dd></div></dl><button class="mini">EDS → 패키징 → 칩 보기</button></li>`).join('')
+    $('ship').innerHTML = n ? [...S.done].reverse().map(l => `<li data-l="${l.id}"><div class="sh-top"><b>${l.id} <span class="tech-chip" style="background:${F.TECHS[l.tech].color}">${F.TECHS[l.tech].short}</span></b><span class="sh-y">${l.predYield ? (l.predYield * 100).toFixed(1) + '%' : ''}</span></div><span class="hint">${l.product} · ${l.carrier} · Wafer ${l.wafers}장</span><dl><div><dt>Fab 체류</dt><dd>${fmtT((l.endT || S.t) - l.startT)}</dd></div><div><dt>장비 방문</dt><dd>${l.trace.length}회</dd></div><div><dt>Rework</dt><dd>${l.reworks}회</dd></div></dl><button class="mini">EDS → 패키징 → 칩 보기</button></li>`).join('')
       : '<li class="empty"><span class="hint">아직 Fab Out된 Lot이 없습니다. 마지막 Step 근처의 Lot이 곧 나옵니다. 위쪽 64× 속도로 빨리 감을 수 있습니다.</span></li>';
   }
   $('ship').addEventListener('click', e => { const li = e.target.closest('li[data-l]'); if (li) F.backend.open(S.done.find(l => l.id === li.dataset.l)); });
@@ -494,9 +496,9 @@
     else if (v === 'follow') { const l = F.S.lots.find(x => x.state === 'MOVE' && x.loc && x.loc.type === 'veh'); if (l) { F.select(l.id, true); F.R.camT.z = F.R.zMax * 0.5; } }
     else if (v === '3d') { await F.view3d.enable(); F.view3d.fit(); }
     else if (v === '3dtool') { const t = until(q.get('g') || 'ETC'); await F.view3d.enable(); F.view3d.lookAt(t.x + t.w / 2, t.y + t.h / 2, +(q.get('d') || 170), 6); }
-    else if (v === 'flow') { F.flow.open(+(q.get('i') || 60), { mode: q.get('m') || '2d', play: false }); }
+    else if (v === 'flow') { F.flow.open(+(q.get('i') || 60), { mode: q.get('m') || '2d', play: false, tech: q.get('tech') || undefined }); }
     else if (v === 'dash' || v === 'ana') { go('ana'); if (q.get('tab')) document.querySelector(`#pg-ana .dtabs button[data-d="${q.get('tab')}"]`).click(); }
-    else if (v === 'detail') { const st = F.ROUTE[F.STEP_NO[q.get('k') || 'g_ph'] - 1]; F.stepDetail.open(st); }
+    else if (v === 'detail') { const T = F.TECHS[q.get('tech') || 'finfet']; const st = T.route[T.no[q.get('k') || 'g_ph'] - 1]; F.stepDetail.open(st); }
     else if (v === 'ctl' || v === 'cim') go('mes');
     else if (v === 'ship') go('out');
     else if (PAGES.includes(v)) go(v);

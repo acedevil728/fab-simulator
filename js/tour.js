@@ -12,7 +12,7 @@
   // 장면: [키, 조건, 제목, 본문, 옵션]
   const SCENES = [
     ['start', l => true, 'Lot 투입',
-      l => `빈 FOUP Stocker에서 FOUP 하나를 꺼내 300mm Wafer 25장을 담고 Lot <b>${l.id}</b>를 만들었습니다. 이 Lot은 ${F.ROUTE.length}개 Step을 거쳐야 칩이 됩니다. Hot Lot으로 지정해 Dispatch와 반송에서 앞자리를 받습니다.`, { page: 'fab', zoom: 0.45 }],
+      l => `빈 FOUP Stocker에서 FOUP 하나를 꺼내 300mm Wafer 25장을 담고 Lot <b>${l.id}</b>를 만들었습니다. 제품 ${l.product}는 ${F.TECHS[l.tech].name} 공정이라 ${F.routeOf(l).length}개 Step을 거쳐야 칩이 됩니다. 같은 Fab에서 GAA 3nm와 Planar 28nm Lot도 함께 돌며 장비를 나눠 씁니다. Hot Lot으로 지정해 Dispatch와 반송에서 앞자리를 받습니다.`, { page: 'fab', zoom: 0.45 }],
     ['dispatch', l => l.job, '생산실행 → RTD → MCS',
       l => `생산실행이 첫 Step(${(F.curStep(l) || {}).name || ''})을 확인하고, RTD가 그 장비 그룹에서 빈 Load Port를 골랐습니다. MCS는 "Stocker → 장비 Port" 반송 명령을 만들었습니다. 지금 보이는 구성도에서 메시지가 점으로 오가고, 오른쪽 로그에 기록됩니다.`, { page: 'mes' }],
     ['crane', l => l.stkVis === 'crane' || (l.job && l.job.veh && l.job.veh.waitCrane), 'Stocker Crane',
@@ -46,12 +46,12 @@
     ['split', l => (l.children && l.children.length) || l.parent, 'Lot Split',
       l => `이탈한 Wafer만 Sorter에서 새 FOUP으로 옮겨 Child Lot을 만들었습니다. Child Lot만 Rework하고, Mother Lot은 Stocker에서 기다렸다가 다시 Sorter에서 합칩니다.`, { page: 'lot', key: true }],
     ['fab', l => l.state === 'SHIP', 'Fab Out',
-      l => `${F.ROUTE.length}개 Step과 장비 ${l.trace.length}번 방문을 마치고 Fab Out Stocker에 들어왔습니다. FOUP은 Clean 후 빈 FOUP으로 돌아갑니다. 이제 EDS와 패키징을 거쳐 칩이 됩니다.`, { page: 'ship', key: true, end: true }]
+      l => `${F.routeOf(l).length}개 Step과 장비 ${l.trace.length}번 방문을 마치고 Fab Out Stocker에 들어왔습니다. FOUP은 Clean 후 빈 FOUP으로 돌아갑니다. 이제 EDS와 패키징을 거쳐 칩이 됩니다.`, { page: 'ship', key: true, end: true }]
   ];
 
   function start() {
     stop(true);
-    let l = F.releaseLot('hot');
+    let l = F.releaseLot('hot', 'LGC-5A');
     if (!l) l = S.lots.filter(F.isWip).sort((a, b) => a.idx - b.idx)[0];
     T = { lotId: l.id, seen: new Set(), fast: false, shown: null };
     l.prio = 'hot';

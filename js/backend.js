@@ -69,7 +69,7 @@
     document.getElementById('back-title').textContent = `${l.id} 후공정`;
     const tat = l.endT - l.startT;
     document.getElementById('back-sub').textContent =
-      `${l.product} · Wafer ${l.wafers}장 · Fab 안에서 장비 ${l.trace.length}회 방문 · Rework ${l.reworks}회 · 시뮬 TAT ${Math.floor(tat / 60)}분 ${Math.floor(tat % 60)}초`;
+      `${l.product} (${F.TECHS[l.tech || 'finfet'].name}) · Wafer ${l.wafers}장 · Fab 안에서 장비 ${l.trace.length}회 방문 · Rework ${l.reworks}회 · 시뮬 TAT ${Math.floor(tat / 60)}분 ${Math.floor(tat % 60)}초`;
     renderSteps();
     if (!dlg.open) dlg.showModal();
     resize();

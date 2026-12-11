@@ -42,12 +42,14 @@
   // ---------- Lot / 빈 FOUP ----------
   let carrierSeq = 3000;
   const nextCarrier = () => 'FP' + String((carrierSeq += 7)).padStart(5, '0');
-  function newLot(idx, prio, carrier) {
+  function newLot(idx, prio, carrier, product) {
     const n = S.lotSeq++;
+    product = product || pick(F.PRODUCTS);
+    const tech = F.productTech(product);
     const lot = {
-      id: 'A' + (2400 + n), carrier: carrier || nextCarrier(), product: pick(F.PRODUCTS),
+      id: 'A' + (2400 + n), carrier: carrier || nextCarrier(), product, tech,
       prio: prio || 'normal', wafers: 25,
-      route: F.ROUTE.map(s => ({ ...s })), idx: idx || 0,
+      route: F.routeOf(tech).map(s => ({ ...s })), idx: idx || 0,
       state: 'WAIT', loc: null, hold: null, qStart: null, trace: [], xsNo: 0,
       startT: S.t, waitSince: S.t, arriveT: 0, job: null, tool: null,
       procStart: 0, procDur: 0, verifyUntil: 0, reworks: 0, vals: {}, predYield: null,
@@ -157,7 +159,7 @@
 
   // ---------- Reticle · Scanner 지정 · Batch ----------
   S.reticles = {};
-  F.ROUTE.filter(s => PHOTO[s.group]).forEach(s => (S.reticles[s.key] = { key: s.key, loc: 'LIB', moves: 0 }));
+  F.ALL_STEPS.filter(s => PHOTO[s.group]).forEach(s => (S.reticles[s.key] = { key: s.key, tech: s.tech, loc: 'LIB', moves: 0 }));
   L.tools.forEach(t => { if (PHOTO[t.group]) t.reticles = []; t.buffer = []; t.outQ = []; });
   // Diffusion 베이: 앞 3대는 Batch Furnace, 뒤 3대는 낱장 RTA
   (L.toolsByGroup.DIF || []).forEach((t, i) => (t.batchCap = i < 3));
@@ -181,7 +183,7 @@
       const old = t.reticles.find(k => k !== key && k !== t.reticle) || t.reticles[0];
       t.reticles = t.reticles.filter(k => k !== old);
       S.reticles[old].loc = 'LIB';
-      log('EAP', `${t.id} 내부 Reticle 슬롯이 가득 참 → R-${old.toUpperCase()} Reticle Stocker로 반납`, lot);
+      log('EAP', `${t.id} 내부 Reticle 슬롯이 가득 참 → ${F.retName(old)} Reticle Stocker로 반납`, lot);
     }
   }
   // Scanner 지정: 이 Step을 처리할 수 있는 장비만
@@ -379,14 +381,14 @@
       const k = lot.splitK;
       const n = (lot.childSeq = (lot.childSeq || 0) + 1);
       const child = Object.assign(newLot(0, lot.prio, empty.carrier), {
-        id: lot.id + '.' + n, product: lot.product, wafers: k, startT: lot.startT,
+        id: lot.id + '.' + n, product: lot.product, tech: lot.tech, wafers: k, startT: lot.startT,
         route: lot.route.map(s => ({ ...s })), idx: lot.idx + 1, xsNo: lot.xsNo,
         trace: lot.trace.slice(), vals: JSON.parse(JSON.stringify(lot.vals)), qStart: null, parent: lot.id, reworks: lot.reworks
       });
       S.lotSeq--; // newLot이 증가시킨 번호 되돌림
       const rw = lot.route.find(s => s.key === lot.splitRw && !s.rework);
       const ins = [
-        { ...F.ROUTE.find(s => s.key === 's1'), key: 'rw_strip', name: 'Rework PR Strip', detail: '이탈 Wafer의 PR 제거', rework: true, no: null },
+        { ...F.routeOf(lot).find(s => s.raw === 's1'), key: 'rw_strip', name: 'Rework PR Strip', detail: '이탈 Wafer의 PR 제거', rework: true, no: null },
         { ...rw, name: rw.name + ' (Rework)', rework: true, no: null },
         { ...lot.splitMeas, name: lot.splitMeas.name.replace(/ \(재측정\)$/, '') + ' (재측정)', rework: true, no: null, sample: null, sampled: null },
         { key: 'merge', group: 'SRT', name: 'Lot Merge (Sorter)', detail: 'Mother Lot FOUP으로 Wafer를 되돌림', cat: 'sort', real: '20분', rework: true, no: null, sort: 'merge' }
@@ -572,7 +574,7 @@
     }
   }
 
-  function releaseLot(prio) {
+  function releaseLot(prio, product) {
     const e = freeEmpty();
     if (!e) {
       log('MES', `빈 FOUP 부족 — Lot 투입 보류 (반납 대기 ${S.returns.length}개)`, null, 'warn');
@@ -582,11 +584,11 @@
     const slot = e.slot;
     removeFromStocker(e);
     S.empties = S.empties.filter(x => x !== e);
-    const lot = newLot(0, prio, e.carrier);
+    const lot = newLot(0, prio, e.carrier, product);
     S.lots.push(lot);
     putInStocker(lot, L.startStk, null);
     if (slot < L.startStk.cap && !L.startStk.slots[slot]) { L.startStk.slots[lot.slot] = null; lot.slot = slot; L.startStk.slots[slot] = lot; }
-    log('MES', `Lot 투입 ${lot.id} (${lot.product}, Wafer 25장, 빈 FOUP ${lot.carrier}에 장입)${prio === 'hot' ? ' · Hot Lot' : ''} · Route ${F.ROUTE.length} Step`, lot);
+    log('MES', `Lot 투입 ${lot.id} (${lot.product}, Wafer 25장, 빈 FOUP ${lot.carrier}에 장입)${prio === 'hot' ? ' · Hot Lot' : ''} · ${F.TECHS[lot.tech].name} Route ${lot.route.length} Step`, lot);
     emit('release', lot);
     return lot;
   }
@@ -605,7 +607,7 @@
       const rw = lot.route.find(s => s.key === h.rwTo && !s.rework);
       const meas = { ...h.measStep, no: null, name: h.measStep.name.replace(/ \(재측정\)$/, '') + ' (재측정)', rework: true, sample: null, sampled: null };
       const ins = [
-        { ...F.ROUTE.find(s => s.key === 's1'), key: 'rw_strip', name: 'Rework PR Strip', detail: '불합격 패턴의 PR 제거', rework: true, no: null },
+        { ...F.routeOf(lot).find(s => s.raw === 's1'), key: 'rw_strip', name: 'Rework PR Strip', detail: '불합격 패턴의 PR 제거', rework: true, no: null },
         { ...rw, name: rw.name + ' (Rework)', rework: true, no: null },
         meas
       ];
@@ -734,7 +736,7 @@
         if (PHOTO[t.group] && retNeeded(st) && !l.monitor) {
           const rs = reticleState(t, st.key);
           if (!rs.ok) {
-            if (l._retWait !== rs.busyAt) { l._retWait = rs.busyAt; S.stats.retWaits++; log('EAP', `${t.id} ${l.id}: Reticle R-${st.key.toUpperCase()}가 ${rs.busyAt}에서 사용 중 — 끝날 때까지 대기`, l, 'warn'); }
+            if (l._retWait !== rs.busyAt) { l._retWait = rs.busyAt; S.stats.retWaits++; log('EAP', `${t.id} ${l.id}: Reticle ${F.retName(st.key)}가 ${rs.busyAt}에서 사용 중 — 끝날 때까지 대기`, l, 'warn'); }
             continue;
           }
         }
@@ -765,12 +767,12 @@
     lot.state = 'PROC';
     lot.tool = t;
     lot.trace.push({ group: t.group, tool: t.id, name: st.name, no: st.no, rework: !!st.rework, t: S.t });
-    log('MES', `TrackIn ${lot.id} @ ${t.id} · ${st.no ? st.no + '/' + F.ROUTE.length : '추가'} ${st.name} · S16F11 PRJobCreate, S14F9 CJ 생성`, lot);
+    log('MES', `TrackIn ${lot.id} @ ${t.id} · ${st.no ? st.no + '/' + F.routeOf(lot).length : '추가'} ${st.name} · S16F11 PRJobCreate, S14F9 CJ 생성`, lot);
     if (PHOTO[t.group] && retNeeded(st) && !lot.monitor) {
       const rs = reticleState(t, st.key);
       if (!rs.here) {
         t.phaseT += rs.delay;
-        log('MCS', `Reticle R-${st.key.toUpperCase()} 반송: ${rs.from} → ${t.id} (${rs.delay}s, Reticle 포드)`, lot);
+        log('MCS', `Reticle ${F.retName(st.key)} 반송: ${rs.from} → ${t.id} (${rs.delay}s, Reticle 포드)`, lot);
         takeReticle(t, st.key, lot);
       }
       lot.scanner = lot.scanner || {};
@@ -785,10 +787,10 @@
         t.phaseT += CFG.setupDur;
         S.stats.setups++;
         t.setups = (t.setups || 0) + 1;
-        log('EAP', `${t.id} Reticle 교체 ${t.reticle ? 'R-' + t.reticle.toUpperCase() : '(없음)'} → R-${st.key.toUpperCase()} (Setup ${CFG.setupDur}s)`, lot);
+        log('EAP', `${t.id} Reticle 교체 ${t.reticle ? F.retName(t.reticle) : '(없음)'} → ${F.retName(st.key)} (Setup ${CFG.setupDur}s)`, lot);
         t.reticle = st.key;
       } else if (!lot.monitor) {
-        log('EAP', `${t.id} Reticle R-${st.key.toUpperCase()} 그대로 사용 — Setup 없음`, lot);
+        log('EAP', `${t.id} Reticle ${F.retName(st.key)} 그대로 사용 — Setup 없음`, lot);
       }
     }
     t.phaseT += F.CIM.trackIn(t, lot, st);
@@ -859,7 +861,7 @@
       l.trace.push({ group: t.group, tool: t.id, name: st.name, no: st.no, rework: !!st.rework, t: S.t });
     });
     log('RTD', `${t.id} Batch 시작: ${why} — ${ok.map(l => l.id).join(', ')} (Wafer ${ok.reduce((a, l) => a + l.wafers, 0)}장)`, ok[0], 'good');
-    log('MES', `TrackIn Batch ${ok.length} Lot @ ${t.id} · ${st.no}/${F.ROUTE.length} ${st.name} · S16F11 PRJobCreate ×${ok.length}, S14F9 CJ 1개`, ok[0]);
+    log('MES', `TrackIn Batch ${ok.length} Lot @ ${t.id} · ${st.no}/${F.routeOf(ok[0]).length} ${st.name} · S16F11 PRJobCreate ×${ok.length}, S14F9 CJ 1개`, ok[0]);
     t.phaseT += F.CIM.trackIn(t, ok[0], st);
     ok.forEach(l => emit('trackin', { lot: l, tool: t }));
   }
@@ -1365,10 +1367,13 @@
       putInStocker(e, L.startStk, null);
     }
     const n = CFG.wipInit;
+    // 처음 WIP: 제품을 고르게 섞고, 각 Lot을 자기 Route 위에 고르게 펼친다
+    const mix = ['LGC-5A', 'AP-3G', 'LGC-5A', 'PMIC-28', 'AP-5X', 'HPC-3G', 'LGC-5A', 'DDI-28'];
     for (let i = 0; i < n; i++) {
-      let idx = Math.round(1 + (i / (n - 1)) * (F.ROUTE.length - 3));
-      if (i === n - 1) idx = F.ROUTE.length - 2;
-      const lot = newLot(idx, i === 7 || i === 21 ? 'hot' : 'normal');
+      const product = mix[i % mix.length], len = F.routeOf(F.productTech(product)).length;
+      let idx = Math.round(1 + (i / (n - 1)) * (len - 3));
+      if (i === n - 1) idx = len - 2;
+      const lot = newLot(idx, i === 7 || i === 21 ? 'hot' : 'normal', null, product);
       lot.startT = -idx * 9 - rnd(0, 20);
       for (let k = 0; k < idx; k++) {
         const s = lot.route[k];
@@ -1380,7 +1385,7 @@
       lot.waitSince = -rnd(0, 10);
       if (lot.route[idx - 1].qStart) lot.qStart = -rnd(0, 10);
     }
-    log('MES', `Fab 가동 · WIP ${n} Lot · 장비 ${L.tools.length}대 · OHT ${CFG.vehicles}대 · 빈 FOUP ${CFG.empties}개 · Route ${F.ROUTE.length} Step`, null, 'good');
+    log('MES', `Fab 가동 · WIP ${n} Lot · 장비 ${L.tools.length}대 · OHT ${CFG.vehicles}대 · 빈 FOUP ${CFG.empties}개 · 제품 ${F.TECH_ORDER.map(t => F.TECHS[t].name + ' ' + F.TECHS[t].route.length + ' Step').join(' / ')}`, null, 'good');
   }
 
   // ---------- 메인 Step ----------
