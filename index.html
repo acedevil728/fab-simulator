@@ -28,6 +28,7 @@
     <div class="speed" role="group" aria-label="재생 속도">
       <button data-speed="1">1×</button><button data-speed="2" class="on">2×</button><button data-speed="4">4×</button><button data-speed="8">8×</button><button data-speed="16">16×</button><button data-speed="32">32×</button><button data-speed="64">64×</button>
     </div>
+    <select class="speed-sel" id="speed-sel" aria-label="재생 속도"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option><option value="32">32×</option><option value="64">64×</option></select>
     <button id="btn-flow" class="ctl text primary">공정 흐름</button>
     <button id="btn-tour" class="ctl text">랏 일생 투어</button>
     <button id="btn-dash" class="ctl text">대시보드</button>
@@ -143,7 +144,7 @@
   </section>
 
   <section class="xs">
-    <header><strong>웨이퍼 단면</strong><span id="xs-cap"></span></header>
+    <header><strong>웨이퍼 단면</strong><span id="xs-cap"></span><button class="mini xs-3d" id="btn-xs3d">3D 구조</button></header>
     <canvas id="xsec"></canvas>
     <div class="xs-legend" id="xs-legend"></div>
   </section>
@@ -191,6 +192,10 @@
       <label class="inline"><input type="checkbox" id="flag-lookahead2"> 병목 선행 스케줄 켜기</label>
       <div id="d-schedinfo"></div>
       <canvas id="d-gantt" style="height:300px"></canvas>
+      <div class="two">
+        <section><h3>배치 퍼니스</h3><div id="d-batch"></div></section>
+        <section><h3>레티클 위치</h3><div id="d-ret"></div></section>
+      </div>
     </div>
     <div class="dpane" id="d-exp" hidden>
       <section>
@@ -269,8 +274,11 @@
     </div>
     <div class="fl-body">
       <section class="fl-xs">
+        <div class="fl-mode" role="group" aria-label="보기 방식"><button id="fl-m2" class="on">단면 2D</button><button id="fl-m3">구조 3D</button><span class="hint">3D는 드래그로 돌려 볼 수 있습니다</span></div>
         <canvas id="fl-xs"></canvas>
+        <div class="fl-3d" id="fl-3d" hidden></div>
         <div class="xs-legend" id="fl-legend"></div>
+        <div class="xs-legend" id="fl-legend3" hidden></div>
       </section>
       <section class="fl-step">
         <div class="fl-no" id="fl-no"></div>
@@ -334,6 +342,9 @@
           <li><b>OHT 고장</b> 고장 난 차량이 선 구간은 빨갛게 막히고, OCS가 다른 차량의 경로를 다시 계산합니다.</li>
           <li><b>스토커 크레인</b> 스토커 안의 크레인이 FOUP을 선반과 포트 사이로 옮깁니다. 꺼내는 동안 OHT는 기다립니다.</li>
           <li><b>병목 스케줄러</b> 대시보드에서 EUV·포토 앞 WIP와 예상 작업 순서를 봅니다.</li>
+          <li><b>배치 퍼니스</b> 확산 베이 앞 3대는 같은 스텝 랏을 최대 4랏 모아 한 번에 굽습니다(뒤 3대는 낱장 RTA). 가득 차거나, Q-time이 임박하거나, 90초를 기다렸거나, 더 올 랏이 없으면 시작합니다. 장비 안 버퍼에 모인 FOUP이 보입니다.</li>
+          <li><b>레티클</b> 레이어마다 한 장뿐입니다. 다른 스캐너에 있으면 옮겨 오고, 그 스캐너가 쓰는 중이면 기다립니다. 대시보드 스케줄러 탭에서 위치를 봅니다.</li>
+          <li><b>스캐너 지정</b> 게이트·M1 B·컨택·게이트 컨택·Via1은 앞 레이어를 찍은 스캐너로만 보냅니다(오버레이 정합).</li>
         </ul>
       </section>
       <section>
@@ -379,6 +390,7 @@
 <script src="js/charts.js"></script>
 <script src="js/backend.js"></script>
 <script src="js/procdetail.js"></script>
+<script src="js/finfet3d.js"></script>
 <script src="js/flow.js"></script>
 <script src="js/dashboard.js"></script>
 <script src="js/tour.js"></script>

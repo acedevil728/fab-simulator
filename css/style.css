@@ -223,18 +223,6 @@ dialog::backdrop { background: rgba(30,42,54,.45); }
 .help-body ul, .help-body ol { padding-left: 20px; }
 .chain li { margin-bottom: 4px; }
 
-@media (max-width: 1180px) {
-  body { overflow: auto; }
-  .bar { height: auto; flex-wrap: wrap; padding: 10px 14px; gap: 10px 18px; }
-  .kpis { margin: 0; flex-wrap: wrap; gap: 14px; }
-  .grid { height: auto; grid-template-columns: 1fr; grid-template-rows: 62vw 240px 240px 640px; grid-template-areas: "floor" "trace" "xs" "side"; }
-  .xs { border-left: 0; }
-  .side { border-left: 0; border-top: 1px solid var(--rule); }
-  .back-body { grid-template-columns: 1fr; }
-  .back-steps { display: flex; overflow: auto; border-right: 0; padding: 0; }
-  .back-steps li { white-space: nowrap; }
-  .back-steps li small { display: none; }
-}
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; }
 }
@@ -413,3 +401,114 @@ label.inline { font-size: 13px; display: inline-flex; gap: 6px; align-items: cen
 .f3-msg { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; background: #fff; border: 1px solid var(--rule); border-radius: 6px; padding: 10px 14px; font-size: 13px; max-width: 420px; }
 .floor.is3d .minimap { display: none !important; }
 .zoomctl, .legend, .zoomhint { z-index: 3; }
+
+.bt { font-size: 12.5px; padding: 5px 0; border-bottom: 1px solid #EEF1F3; }
+.bt .st { font-size: 11px; color: var(--muted); }
+.rl { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; padding: 4px 0; border-bottom: 1px solid #EEF1F3; }
+.rl b { width: 92px; flex-shrink: 0; }
+.ret { background: #E4E4F7; color: #3730A3; border-radius: 3px; padding: 0 5px; font-size: 11px; }
+.ret.on { background: #4338CA; color: #fff; }
+
+.fl-mode { display: flex; gap: 4px; align-items: center; padding: 0 12px 6px; }
+.fl-mode button { border: 1px solid var(--rule); background: var(--paper); border-radius: 5px; font-size: 12px; padding: 3px 10px; }
+.fl-mode button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.fl-mode .hint { font-size: 11px; margin-left: 6px; }
+.fl-3d { flex: 1; min-height: 380px; position: relative; }
+.fl-3d canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.fl-3d[hidden], .fl-xs canvas[hidden], .xs-legend[hidden] { display: none; }
+.xs-3d { margin-left: auto; }
+.xs header span { flex: 1; min-width: 0; }
+
+/* ================= 반응형 ================= */
+.speed-sel { display: none; font: inherit; font-size: 13px; height: 34px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+dialog { max-height: 96dvh; overflow: auto; }
+
+/* 중간 데스크톱 */
+@media (max-width: 1400px) {
+  .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 370px; }
+  .controls .ctl.text { padding: 0 8px; font-size: 12.5px; }
+  .speed button { padding: 0 7px; }
+}
+@media (max-width: 1280px) {
+  .brand h1 { font-size: 17px; }
+  .speed button[data-speed="1"], .speed button[data-speed="64"] { display: none; }
+}
+
+/* 태블릿: 평면도 위, 아래에 패널 두 열 */
+@media (max-width: 1180px) {
+  body { overflow: auto; }
+  .bar { height: auto; flex-wrap: wrap; padding: 8px 12px; gap: 6px 12px; }
+  .brand { flex: 1; min-width: 180px; }
+  .controls { width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; scrollbar-width: thin; }
+  .controls > * { flex-shrink: 0; }
+  .grid {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: min(64vh, 70vw) 290px 290px;
+    grid-template-areas: "floor floor" "side xs" "side trace";
+  }
+  .side { border-left: 0; border-top: 1px solid var(--rule); border-right: 1px solid var(--rule); min-height: 580px; }
+  .xs { border-left: 0; }
+  .back-body { grid-template-columns: 1fr; }
+  .back-steps { display: flex; overflow: auto; border-right: 0; padding: 0; }
+  .back-steps li { white-space: nowrap; }
+  .back-steps li small { display: none; }
+  .kgrid { grid-template-columns: repeat(2, 1fr); }
+  .evgrid { grid-template-columns: repeat(3, 1fr); }
+  .zoomhint { display: none; }
+}
+
+/* 휴대폰 */
+@media (max-width: 760px) {
+  body { font-size: 13.5px; }
+  .bar { padding: 6px 10px; }
+  .brand h1 { font-size: 16px; }
+  .speed { display: none; }
+  .speed-sel { display: inline-block; }
+  .ctl { height: 32px; }
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max(300px, 58dvh) 560px 270px 250px;
+    grid-template-areas: "floor" "side" "xs" "trace";
+  }
+  .side { border-right: 0; min-height: 0; }
+  .legend { display: none; }
+  .zoomctl { top: 6px; right: 6px; padding: 2px; gap: 2px; max-width: calc(100% - 12px); flex-wrap: wrap; justify-content: flex-end; }
+  .zoomctl button { min-width: 30px; height: 30px; }
+  .zoomctl button.text { font-size: 11.5px; padding: 0 6px; }
+  #z-level { display: none; }
+  .minimap { width: 140px; height: 81px; right: 6px; bottom: 6px; }
+  .tabs button { padding: 10px 7px 8px; font-size: 12.5px; }
+  .pane { padding: 10px 12px; }
+  .facts { grid-template-columns: repeat(2, 1fr); }
+  .lot-head { flex-direction: column; }
+  .lot-actions { justify-content: flex-start; }
+  .tour { bottom: 6px; padding: 10px 12px; }
+  .tour p { font-size: 13px; }
+  .trace header span, .xs header span { display: none; }
+  /* 대화상자는 화면 가득 */
+  dialog, .back, .help, .dash, .stepd, .flowd { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
+  .dash-wrap > header, .sd-wrap > header, .fl-wrap > header, .back-wrap > header, .help-wrap > header { flex-wrap: wrap; gap: 8px; padding: 10px 12px; position: sticky; top: 0; background: #fff; z-index: 2; }
+  .dtabs { order: 3; width: 100%; overflow-x: auto; }
+  .dpane { max-height: none; padding: 10px 12px; }
+  .kgrid dd { font-size: 18px; }
+  .two, .expf { grid-template-columns: 1fr; }
+  .evgrid { grid-template-columns: repeat(2, 1fr); }
+  #exp-result { overflow-x: auto; }
+  .sd-nav { width: 100%; }
+  .sd-nav .ctl { flex: 1; }
+  .sd-body { min-height: 0; }
+  .sd-main { padding: 10px 12px; }
+  .sd-cond { grid-template-columns: 1fr; }
+  .sd-ctl label { width: 100%; margin-left: 0 !important; }
+  .fl-mods { flex-wrap: nowrap; overflow-x: auto; padding: 0 12px; }
+  .fl-mods button { flex-shrink: 0; }
+  .fl-strip { margin: 8px 12px 0; }
+  .fl-mod-desc { margin: 6px 12px 0; font-size: 12.5px; }
+  .fl-ctl { padding: 6px 12px; }
+  .fl-ctl label:last-of-type { width: 100%; }
+  .fl-3d, .fl-xs canvas { min-height: 280px; }
+  .fl-step { border-right: 0; }
+  #back { height: 340px; }
+  .help-body { padding: 4px 14px 16px; max-height: none; }
+}

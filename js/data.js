@@ -196,6 +196,11 @@ window.FAB = window.FAB || {};
   const CTL_STEPS = { fin_ph: 'FIN-CD', fin_etch: 'FIN-H', sti_fill: 'STI-THK', sti_cmp: 'STI-CMP', fin_rev: 'FIN-REV', g_ph: 'G-CD', g_etch: 'G-ECD', hk: 'HK', mg_cmp: 'MG-CMP', tc_ph: 'CT-OVL', m1b_ph: 'M1-OVL', m1_cmp: 'CU-CMP', v1_ph: 'V1-OVL' };
   const MEAS_STEPS = { fin_cd: 'FIN-CD', g_cd: 'G-CD', tc_ovl: 'CT-OVL', m1_ovl: 'M1-OVL', v1_ovl: 'V1-OVL', defect: 'DEFECT', wat: 'WAT-VTH' };
   F.ROUTE.forEach(s => { if (CTL_STEPS[s.key]) s.ctl = CTL_STEPS[s.key]; if (MEAS_STEPS[s.key]) s.measures = MEAS_STEPS[s.key]; });
+  // 배치 퍼니스에서 여러 랏을 한 번에 처리하는 스텝
+  ['padox', 'sti_anneal', 'dox', 'dpoly'].forEach(k => (F.ROUTE[F.STEP_NO[k] - 1].batch = true));
+  // 스캐너 지정: 오버레이 정합을 위해 앞 레이어를 찍은 스캐너로만 보낸다
+  const DEDICATE = { g_ph: 'fin_ph', m1b_ph: 'm1a_ph', tc_ph: 'gcut_ph', gc_ph: 'tc_ph', v1_ph: 'tc_ph' };
+  Object.keys(DEDICATE).forEach(k => (F.ROUTE[F.STEP_NO[k] - 1].dedicate = DEDICATE[k]));
 
   // FDC 센서 (그룹별 대표 변수) — tol: 경고 한계 폭, 알람은 1.6배
   F.SENSORS = {

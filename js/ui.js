@@ -45,6 +45,7 @@
   function setSpeed(v) {
     speed = v;
     document.querySelectorAll('.speed button').forEach(x => x.classList.toggle('on', +x.dataset.speed === v));
+    const sel = document.getElementById('speed-sel'); if (sel) sel.value = String(v);
   }
   F.setPaused = setPaused; F.setSpeed = setSpeed; F.setTab = setTab; F.isPaused = () => paused;
   $('steps').addEventListener('click', e => {
@@ -58,6 +59,7 @@
   $('lot-sub').addEventListener('click', e => { const r = e.target.closest('.rel'); if (r && F.lotById(r.dataset.l)) F.select(r.dataset.l, true); });
   $('btn-play').addEventListener('click', () => setPaused(!paused));
   document.querySelectorAll('.speed button').forEach(b => b.addEventListener('click', () => setSpeed(+b.dataset.speed)));
+  $('speed-sel').addEventListener('change', e => setSpeed(+e.target.value));
   $('btn-release').addEventListener('click', () => { const l = F.releaseLot(); if (l) F.select(l.id, true); });
   $('btn-oht').addEventListener('click', () => {
     const v = F.failVehicle();
@@ -69,6 +71,11 @@
   $('btn-dash').addEventListener('click', () => F.dash.open());
   $('btn-tour').addEventListener('click', () => F.tour.start());
   $('btn-flow').addEventListener('click', () => F.flow.open(0));
+  $('btn-xs3d').addEventListener('click', () => {
+    const l = F.lotById(F.selected);
+    const i = l ? Math.min(F.ROUTE.length - 1, l.xsNo) : 0;
+    F.flow.open(i, { mode: '3d', play: false });
+  });
   $('btn-alarm').addEventListener('click', () => {
     const t = F.forceDown();
     if (!t) return;
@@ -134,6 +141,8 @@
     QUEUE: l => `<b>로드포트 대기</b> ${l.loc.port.owner.id} — 앞 랏 처리가 끝나기를 기다리는 중`,
     PROC: l => `<b>처리 중</b> ${l.tool ? l.tool.id : ''} — ${l.tool && l.tool.phase === 'run' ? Math.round(l.tool.progress * 100) + '%, 웨이퍼 ' + Math.min(l.wafers, Math.floor(l.tool.progress * l.wafers) + 1) + '/' + l.wafers : 'TrackIn·레시피 다운로드'}`,
     DONEP: l => `<b>처리 완료</b> — 반송 대기`,
+    BATCH: l => `<b>배치 대기</b> ${l.loc.tool.id} 내부 버퍼 — 같은 스텝 랏을 모으는 중 (${l.loc.tool.buffer.length}/${F.CFG.batchMax}랏, 최대 ${F.CFG.batchMaxWait}s)`,
+    UNLOAD: l => `<b>배치 처리 완료</b> ${l.loc.tool.id} — 빈 로드포트로 언로드 대기`,
     HOLD: l => `<b>홀드</b> — ${l.hold ? l.hold.reason : ''}`,
     SHIP: l => `<b>팹 아웃 완료</b> — 후공정(EDS·패키징)으로 출하`
   };
@@ -383,6 +392,27 @@
     pickDefault();
     renderShip();
     requestAnimationFrame(frame);
+    shot();
+  }
+
+  // ?shot=… : 특정 장면으로 바로 열기 (README 화면 캡처·링크 공유용)
+  async function shot() {
+    const q = new URLSearchParams(location.search), v = q.get('shot');
+    if (!v) return;
+    const ff = +(q.get('t') || 400);
+    for (let k = 0; k < ff * 2; k++) F.step(0.5);
+    const busy = g => F.L.tools.find(t => t.group === g && t.cur && t.phase === 'run' && t.progress > 0.2 && t.progress < 0.7);
+    const until = g => { let t = busy(g), n = 0; while (!t && n++ < 4000) { F.step(0.05); t = busy(g); } return t; };
+    if (v === 'zoom') { const t = until('ETC'); F.select(t.cur.id, true); F.R.camT.z = F.R.zMax * 0.95; }
+    else if (v === 'follow') { const l = F.S.lots.find(x => x.state === 'MOVE' && x.loc && x.loc.type === 'veh'); if (l) { F.select(l.id, true); F.R.camT.z = F.R.zMax * 0.5; } }
+    else if (v === '3d') { await F.view3d.enable(); F.view3d.fit(); }
+    else if (v === '3dtool') { const t = until(q.get('g') || 'ETC'); await F.view3d.enable(); F.view3d.lookAt(t.x + t.w / 2, t.y + t.h / 2, +(q.get('d') || 170), 6); }
+    else if (v === 'flow') { F.flow.open(+(q.get('i') || 60), { mode: q.get('m') || '2d', play: false }); }
+    else if (v === 'dash') { F.dash.open(); if (q.get('tab')) document.querySelector(`.dtabs button[data-d="${q.get('tab')}"]`).click(); }
+    else if (v === 'detail') { const st = F.ROUTE[F.STEP_NO[q.get('k') || 'g_ph'] - 1]; F.stepDetail.open(st); }
+    else if (v === 'ctl') { setTab('ctl'); }
+    else if (v === 'cim') { setTab('cim'); }
+    if (q.get('pause')) setPaused(true);
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(start); else start();
   window.addEventListener('resize', resizeAll);

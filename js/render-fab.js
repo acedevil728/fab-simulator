@@ -25,6 +25,8 @@
     R.fit = Math.min((r.width - pad * 2) / L.W, (r.height - pad * 2) / L.H);
     // 최대 확대: 화면의 짧은 변에 약 130 유닛(= FOUP 10여 개 폭)이 보이는 정도
     R.zMax = Math.max(2, (Math.min(r.width, r.height) / 130) / R.fit);
+    // 좁은 화면에서는 처음에 조금 확대해서 시작 (전체 보기 버튼으로 되돌림)
+    if (!R._sized) { R._sized = true; if (r.width < 700) { R.cam.z = R.camT.z = Math.min(R.zMax, 1.9); R.cam.x = R.camT.x = 560; R.cam.y = R.camT.y = 460; } }
     applyCam();
     buildMini();
   }
@@ -219,8 +221,9 @@
   if (mini) {
     const jump = ev => {
       const r = mini.getBoundingClientRect();
-      const x = ((ev.clientX - r.left) * mini._dpr - mini._ox) / mini._s;
-      const y = ((ev.clientY - r.top) * mini._dpr - mini._oy) / mini._s;
+      const k = mini.width / Math.max(1, r.width);
+      const x = ((ev.clientX - r.left) * k - mini._ox) / mini._s;
+      const y = ((ev.clientY - r.top) * k - mini._oy) / mini._s;
       R.follow = false; syncFollowBtn();
       R.camT.x = x; R.camT.y = y; clampCam(R.camT);
     };
@@ -454,6 +457,24 @@
       if (cr.carry) drawFoup(ctx, cr.x, cr.y, cr.carry, 0.9, false);
     });
 
+    // 배치 퍼니스 내부 버퍼의 FOUP, 포토 장비의 레티클
+    L.tools.forEach(t => {
+      if (!inView(vr, t.x, t.y, t.w, t.h)) return;
+      if (t.batchCap) {
+        [...t.buffer, ...(t.batch || []), ...t.outQ].forEach(l => { const p = F.lotPos(l); drawFoup(ctx, p.x, p.y, l, 0.75, false); });
+        if (R.scale > 1.2) { ctx.fillStyle = COL.muted; ctx.font = `600 ${R.scale > 3 ? 3.4 : 6}px ${FONT}`; ctx.fillText(`배치 ${t.buffer.length + (t.batch ? t.batch.length : 0)}/${F.CFG.batchMax}`, t.left ? t.x + 9 : t.x + 5, t.y + t.h - (R.scale > 3 ? 3 : 14)); }
+      } else if (t.group === 'DIF' && R.scale > 1.2 && R.scale <= 3) {
+        ctx.fillStyle = COL.muted; ctx.font = `600 6px ${FONT}`; ctx.fillText('RTA', t.left ? t.x + 9 : t.x + 5, t.y + 20);
+      }
+      if (t.reticles && R.scale > 1.6 && R.scale <= 3) {
+        t.reticles.forEach((k, i) => {
+          const rx = (t.left ? t.x + 9 : t.x + 5) + i * 13, ry = t.y + t.h - 21;
+          ctx.fillStyle = k === t.reticle ? '#4338CA' : '#B7BFE8';
+          ctx.fillRect(rx, ry, 11, 4);
+        });
+      }
+    });
+
     // 포트 위 FOUP / 예약 표시
     L.ports.forEach(p => {
       if (p.reserved && !p.lot) {
@@ -673,11 +694,13 @@
       ctx.beginPath(); ctx.rect(tube.x - 9, tube.y - 24, 18, 48); ctx.fill(); ctx.stroke();
       ctx.fillStyle = COL.muted; ctx.font = `500 2.6px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('퍼니스 튜브 (보트)', tube.x, tube.y + 27.5); ctx.textAlign = 'left';
       if (run) {
-        const loaded = t.progress < 0.2 ? Math.floor(t.progress / 0.2 * n) : t.progress > 0.85 ? Math.ceil((1 - (t.progress - 0.85) / 0.15) * n) : n;
+        const nb = t.batch ? t.batch.reduce((a, l) => a + l.wafers, 0) : n;
+        const loaded = t.progress < 0.2 ? Math.floor(t.progress / 0.2 * nb) : t.progress > 0.85 ? Math.ceil((1 - (t.progress - 0.85) / 0.15) * nb) : nb;
         ctx.fillStyle = wafCol;
-        for (let k = 0; k < loaded; k++) ctx.fillRect(tube.x - 6, tube.y + 21 - k * (42 / 25), 12, 0.9);
-        info = t.progress < 0.2 ? `보트 장입 ${loaded}/${n}` : t.progress > 0.85 ? `보트 하강·언로드` : `배치 열처리 중 (${Math.round((t.progress - 0.2) / 0.65 * 100)}%)`;
-      }
+        const gap = 42 / Math.max(25, nb);
+        for (let k = 0; k < loaded; k++) ctx.fillRect(tube.x - 6, tube.y + 21 - k * gap, 12, Math.min(0.9, gap * 0.6));
+        info = t.progress < 0.2 ? `보트 장입 ${loaded}/${nb}장${t.batch ? ` (${t.batch.length}랏 배치)` : ''}` : t.progress > 0.85 ? `보트 하강·언로드` : `${t.batch ? t.batch.length + '랏 ' : ''}배치 열처리 중 (${Math.round((t.progress - 0.2) / 0.65 * 100)}%)`;
+      } else if (t.batchCap) info = t.buffer.length ? `배치 대기 ${t.buffer.length}/${F.CFG.batchMax}랏` : '배치 퍼니스 — 비어 있음';
     } else if (g === 'IMP' || g === 'MEA') {
       const plat = station(g === 'IMP' ? '플래튼' : '스테이지', 0.6, 0.5, 18, 18, run);
       if (g === 'IMP') {
@@ -744,6 +767,7 @@
         if (q && Math.abs(q.x - w.x) < 8 && Math.abs(q.y - w.y) < 8) return { kind: 'lot', ref: c };
       }
     }
+    for (const t of L.tools) for (const l of [...t.buffer, ...(t.batch || []), ...t.outQ]) { const q = F.lotPos(l); if (Math.abs(q.x - w.x) < 6 && Math.abs(q.y - w.y) < 6) return { kind: 'lot', ref: l }; }
     for (const t of L.tools) if (w.x >= t.x && w.x <= t.x + t.w && w.y >= t.y && w.y <= t.y + t.h) return { kind: 'tool', ref: t };
     for (const s of L.stockers) if (w.x >= s.x && w.x <= s.x + s.w && w.y >= s.y && w.y <= s.y + s.h) return { kind: 'stk', ref: s };
     return null;
@@ -764,7 +788,10 @@
       const q = t.ports.map(p => p.lot ? p.lot.id : p.reserved ? '예약:' + p.reserved : '빈 포트').join(' / ');
       text = `${t.id}  ${g.name}\nE10 ${t.state} — ${STATE_KO[t.state]}${t.pendingDown ? ' (정지 예정)' : ''}\n` +
         (t.cur ? `처리 중 ${t.cur.id} · ${F.curStep(t.cur).name} ${(t.progress * 100).toFixed(0)}%\n` : '') +
-        `로드포트 ${q}\n가동률 ${(t.prdTime / Math.max(1, t.upTime) * 100).toFixed(0)}% · 처리 ${t.moves}랏\n클릭: 공정 상세`;
+        `로드포트 ${q}\n` +
+        (t.batchCap ? `배치 퍼니스 — 내부 버퍼 ${t.buffer.map(l => l.id).join(', ') || '없음'}${t.batch ? ` · 처리 중 ${t.batch.length}랏` : ''}\n` : t.group === 'DIF' ? '낱장 RTA\n' : '') +
+        (t.reticles ? `레티클 ${t.reticles.map(k => (k === t.reticle ? '●' : '') + 'R-' + k.toUpperCase()).join(' ') || '없음'}\n` : '') +
+        `가동률 ${(t.prdTime / Math.max(1, t.upTime) * 100).toFixed(0)}% · 처리 ${t.moves}랏\n클릭: 공정 상세`;
     } else if (h.kind === 'lot') {
       const l = h.ref, st = F.curStep(l);
       text = `${l.id} ${l.product}${l.prio === 'hot' ? ' · 핫랏' : ''}${l.hold ? ' · 홀드' : ''}\n${st ? `다음 ${l.idx + 1}/${l.route.length} ${st.name}` : '팹 아웃'}\n클릭하면 추적합니다`;

@@ -65,7 +65,8 @@
     drawWip(); drawOee(gs); drawE10(gs); drawTrend();
     const st = S.stats;
     const ev = [['SPC 이탈', st.ooc], ['리워크 판정', st.reworks], ['랏 분할 / 병합', `${st.splits} / ${st.merges}`], ['스크랩 웨이퍼', st.scrapped], ['Q-time 위반', st.qviol],
-      ['FDC 인터락', st.fdcAlarms], ['OHT 고장', st.ohtFails], ['레티클 셋업', st.setups], ['PM 인증 (실패)', `${st.quals} (${st.qualFails})`], ['계측 생략(샘플링)', st.skipped], ['빈 FOUP 부족', st.noFoup], ['빈 FOUP 보유', S.empties.length]];
+      ['FDC 인터락', st.fdcAlarms], ['OHT 고장', st.ohtFails], ['레티클 셋업', st.setups], ['PM 인증 (실패)', `${st.quals} (${st.qualFails})`], ['계측 생략(샘플링)', st.skipped], ['빈 FOUP 부족', st.noFoup], ['빈 FOUP 보유', S.empties.length],
+      ['배치 (평균 랏)', `${st.batches} (${st.batches ? (st.batchLots / st.batches).toFixed(2) : '—'})`], ['레티클 반송', st.retMoves], ['레티클 대기', st.retWaits], ['스캐너 지정 디스패치', st.dedicated]];
     $('d-events').innerHTML = ev.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
   }
   function drawWip() {
@@ -154,6 +155,19 @@
     $('d-schedinfo').innerHTML = line('EUV') + line('PHO') +
       `<div class="sinfo">레티클 셋업 ${S.stats.setups}회 · 장비별 굶은 시간: ${[...(L.toolsByGroup.EUV || []), ...(L.toolsByGroup.PHO || [])].map(t => `${t.id} ${Math.round(t.starve || 0)}s`).join(', ')}</div>`;
     $('flag-lookahead2').checked = F.FLAGS.lookahead;
+    // 배치 퍼니스
+    const furn = (L.toolsByGroup.DIF || []).filter(t => t.batchCap);
+    $('d-batch').innerHTML = furn.map(t => `<div class="bt"><b>${t.id}</b> <span class="st">${t.state}</span> 처리 중: ${t.batch ? t.batch.map(l => l.id).join(', ') + ` (${t.batch.length}랏)` : '—'} · 버퍼: ${t.buffer.map(l => `${l.id}(${F.curStep(l).name}, ${Math.round(S.t - l.batchSince)}s)`).join(', ') || '비어 있음'}</div>`).join('') +
+      `<p class="hint">배치 크기 최대 ${F.CFG.batchMax}랏, 최대 대기 ${F.CFG.batchMaxWait}s. 가득 차거나, Q-time이 임박하거나, 최대 대기를 넘기거나, 더 올 랏이 없으면 바로 시작합니다. 지금까지 ${S.stats.batches}배치, 평균 ${S.stats.batches ? (S.stats.batchLots / S.stats.batches).toFixed(2) : '—'}랏. 이 팹은 스텝 115개에 WIP가 46랏뿐이라 같은 스텝 랏이 동시에 모이기 어렵습니다 — 설정 비교 실험에서 WIP 상한을 올리면 배치가 커집니다.</p>`;
+    // 레티클 위치
+    const byLoc = {};
+    Object.values(S.reticles).forEach(r => (byLoc[r.loc] = byLoc[r.loc] || []).push(r));
+    const locs = ['LIB', ...[...(L.toolsByGroup.EUV || []), ...(L.toolsByGroup.PHO || [])].map(t => t.id)];
+    $('d-ret').innerHTML = locs.map(loc => {
+      const t = L.toolById[loc];
+      const rs = (byLoc[loc] || []).map(r => `<span class="ret ${t && t.reticle === r.key ? 'on' : ''}" title="반송 ${r.moves}회">R-${r.key.toUpperCase()}</span>`).join('');
+      return `<div class="rl"><b>${loc === 'LIB' ? '레티클 스토커' : loc}</b>${rs || '<span class="hint">비어 있음</span>'}</div>`;
+    }).join('') + `<p class="hint">레티클은 한 장씩입니다. 다른 스캐너에 있으면 레티클 포드로 옮기고(5~7s), 그 스캐너가 지금 쓰는 중이면 끝날 때까지 기다립니다. 스캐너마다 내부 슬롯 ${F.CFG.retSlots}개. 진한 색이 스테이지에 올라간 레티클. 반송 ${S.stats.retMoves}회, 대기 ${S.stats.retWaits}회.</p>`;
     const { x: c, W, H } = fit($('d-gantt'));
     const tools = [...(L.toolsByGroup.EUV || []), ...(L.toolsByGroup.PHO || [])];
     const left = 70, horizon = 240, rowH = Math.min(34, (H - 30) / tools.length), sx = (W - left - 10) / horizon;

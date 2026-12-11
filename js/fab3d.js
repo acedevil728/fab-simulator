@@ -14,10 +14,23 @@
   function load(src) {
     return new Promise((ok, fail) => {
       const s = document.createElement('script');
-      s.src = src; s.onload = ok; s.onerror = () => fail(new Error(src));
+      s.src = src; s.onload = ok; s.onerror = () => { s.remove(); fail(new Error(src)); };
       document.head.appendChild(s);
     });
   }
+  // 저장소에 넣은 Three.js(vendor/three)를 먼저 쓰고, 없으면 CDN
+  let threePromise = null;
+  F.loadThree = function () {
+    if (window.THREE && window.THREE.OrbitControls) return Promise.resolve(window.THREE);
+    if (threePromise) return threePromise;
+    threePromise = (async () => {
+      if (!window.THREE) { try { await load('vendor/three/three.min.js'); } catch (e) { await load(CDN + 'build/three.min.js'); } }
+      if (!window.THREE.OrbitControls) { try { await load('vendor/three/OrbitControls.js'); } catch (e) { await load(CDN + 'examples/js/controls/OrbitControls.js'); } }
+      return window.THREE;
+    })();
+    threePromise.catch(() => (threePromise = null));
+    return threePromise;
+  };
 
   let THREE, scene, camera, renderer, controls, ray, mouse;
   const box = $('fab3d');
@@ -32,10 +45,9 @@
       box.hidden = false;
       box.innerHTML = '<p class="f3-msg">3D 라이브러리를 불러오는 중…</p>';
       try {
-        if (!window.THREE) await load(CDN + 'build/three.min.js');
-        if (!window.THREE.OrbitControls) await load(CDN + 'examples/js/controls/OrbitControls.js');
+        await F.loadThree();
       } catch (e) {
-        box.innerHTML = '<p class="f3-msg">3D 라이브러리(Three.js)를 불러오지 못했습니다. 인터넷 연결을 확인하세요. 2D 보기는 그대로 쓸 수 있습니다.</p>';
+        box.innerHTML = '<p class="f3-msg">3D 라이브러리(Three.js)를 불러오지 못했습니다. vendor/three 폴더가 있는지 확인하세요. 2D 보기는 그대로 쓸 수 있습니다.</p>';
         V.loading = false;
         setTimeout(() => { V.disable(); }, 2500);
         return;
@@ -369,7 +381,7 @@
       const w = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.7, 20), new THREE.MeshLambertMaterial({ color: '#6E7C89', emissive: '#000000' }));
       w.visible = false; g.add(w); I.wafers.push(w);
     }
-    I.info = label('', '#1E2A36', 34, 'rgba(255,255,255,.85)');
+    I.info = label('', '#1E2A36', 24, 'rgba(255,255,255,.85)');
     I.info.position.copy(P(t.x + t.w / 2, (TOOL_H[t.group] || 26) + 20, t.y + t.h / 2));
     g.add(I.info); I.infoText = '';
     scene.add(g);
@@ -439,9 +451,12 @@
     } else if (I.kind === 'furnace') {
       const hot = run && t.progress > 0.2 && t.progress < 0.85;
       I.tubeMat.emissiveIntensity = hot ? 0.35 + 0.1 * Math.sin(now / 400) : 0;
-      const loaded = !run ? 0 : t.progress < 0.2 ? Math.floor(t.progress / 0.2 * n) : t.progress > 0.85 ? Math.ceil((1 - (t.progress - 0.85) / 0.15) * n) : n;
-      I.boat.forEach((w, k) => { w.visible = k < loaded; w.material = sel ? mat('#1F4FD8') : mat('#6E7C89'); });
-      if (run) info = t.progress < 0.2 ? `보트 장입 ${loaded}/${n}` : t.progress > 0.85 ? '보트 언로드' : `열처리 ${Math.round((t.progress - 0.2) / 0.65 * 100)}%`;
+      const nb = t.batch ? t.batch.reduce((a, l) => a + l.wafers, 0) : n;
+      const loaded = !run ? 0 : t.progress < 0.2 ? Math.floor(t.progress / 0.2 * nb) : t.progress > 0.85 ? Math.ceil((1 - (t.progress - 0.85) / 0.15) * nb) : nb;
+      const shown = Math.round(loaded / Math.max(25, nb) * 25);
+      I.boat.forEach((w, k) => { w.visible = k < shown; w.material = sel ? mat('#1F4FD8') : mat('#6E7C89'); });
+      if (run) info = t.progress < 0.2 ? `보트 장입 ${loaded}/${nb}장${t.batch ? ` · ${t.batch.length}랏 배치` : ''}` : t.progress > 0.85 ? '보트 언로드' : `${t.batch ? t.batch.length + '랏 배치 ' : ''}열처리 ${Math.round((t.progress - 0.2) / 0.65 * 100)}%`;
+      else if (t.batchCap) info = t.buffer.length ? `배치 대기 ${t.buffer.length}/${F.CFG.batchMax}랏` : '배치 퍼니스';
     } else if (I.kind === 'implant' || I.kind === 'metro') {
       const plat = V3(I.plat, 4.4);
       if (I.beamM) I.beamM.opacity = 0;
@@ -572,6 +587,8 @@
       }
     });
     L.ports.forEach(pt => { if (pt.lot && !hoisting.has(pt.lot)) place(pt.lot, P(pt.x, PORT_H + FS / 2, pt.y)); });
+    // 배치 퍼니스 내부 버퍼
+    L.tools.forEach(t => { if (t.batchCap) [...t.buffer, ...(t.batch || []), ...t.outQ].forEach(l => { const q = F.lotPos(l); place(l, P(q.x, 6, q.y)); }); });
     L.stockers.forEach(s => s.lots.forEach(c => {
       if (hoisting.has(c)) return;
       if (c.stkVis === 'crane') place(c, P(s.crane.x, 0, s.crane.y).setY(craneObjs.find(o => o.s === s).car.position.y - 6));

@@ -9,7 +9,8 @@
     vehLen: 22, safeGap: 30, lookahead: 170, lockDist: 46,
     hoistDur: 2.6, verifyDur: 1.4, trackInDur: 0.8, setupDur: 2.5,
     releaseEvery: 18, wipMax: OV.wipMax || 46, wipInit: 38, empties: 14,
-    procScale: 4.5, ohtFailMean: 14000, craneSpeed: 320
+    procScale: 4.5, ohtFailMean: 14000, craneSpeed: 320,
+    batchMax: 4, batchMaxWait: 90, batchQGuard: 35, retMove: 5, retSlots: 4
   };
   F.CFG = CFG;
 
@@ -17,7 +18,7 @@
     t: 0, lots: [], vehicles: [], jobs: [], log: [], done: [], empties: [], returns: [],
     lotSeq: 1, jobSeq: 1000, monSeq: 1, moves: 0, nextRelease: 8, dispatchAcc: 0, schedAcc: 0, seriesAcc: 0,
     listeners: [], series: [],
-    stats: { ooc: 0, reworks: 0, splits: 0, merges: 0, scrapped: 0, qviol: 0, fdcAlarms: 0, ohtFails: 0, setups: 0, quals: 0, qualFails: 0, skipped: 0, noFoup: 0 },
+    stats: { batches: 0, batchLots: 0, retMoves: 0, retWaits: 0, dedicated: 0, ooc: 0, reworks: 0, splits: 0, merges: 0, scrapped: 0, qviol: 0, fdcAlarms: 0, ohtFails: 0, setups: 0, quals: 0, qualFails: 0, skipped: 0, noFoup: 0 },
     sched: { feed: {}, plan: {}, info: {} }
   };
   F.S = S;
@@ -142,6 +143,7 @@
     if (loc.type === 'port') return { edge: loc.port.edge, pos: loc.port.offset };
     if (loc.type === 'stk') return { edge: loc.stk.ports[0].edge, pos: loc.stk.ports[0].offset };
     if (loc.type === 'veh') return { edge: loc.veh.edge, pos: loc.veh.pos };
+    if (loc.type === 'tool') return { edge: loc.tool.ports[0].edge, pos: loc.tool.ports[0].offset };
   }
 
   // ---------- 장비 가용성 ----------
@@ -153,10 +155,53 @@
     return n;
   }
 
+  // ---------- 레티클 · 스캐너 지정 · 배치 ----------
+  S.reticles = {};
+  F.ROUTE.filter(s => PHOTO[s.group]).forEach(s => (S.reticles[s.key] = { key: s.key, loc: 'LIB', moves: 0 }));
+  L.tools.forEach(t => { if (PHOTO[t.group]) t.reticles = []; t.buffer = []; t.outQ = []; });
+  // 확산 베이: 앞 3대는 배치 퍼니스, 뒤 3대는 낱장 RTA
+  (L.toolsByGroup.DIF || []).forEach((t, i) => (t.batchCap = i < 3));
+  const retNeeded = st => st && PHOTO[st.group] && S.reticles[st.key];
+  function reticleState(t, key) {
+    const r = S.reticles[key];
+    if (!r) return { ok: true, delay: 0 };
+    if (r.loc === t.id) return { ok: true, delay: 0, here: true };
+    if (r.loc === 'LIB') return { ok: true, delay: CFG.retMove, from: '레티클 스토커' };
+    const o = L.toolById[r.loc];
+    if (o && o.cur && curStep(o.cur) && curStep(o.cur).key === key) return { ok: false, busyAt: o.id };
+    return { ok: true, delay: CFG.retMove + 2, from: r.loc };
+  }
+  function takeReticle(t, key, lot) {
+    const r = S.reticles[key];
+    if (!r || r.loc === t.id) return;
+    if (r.loc !== 'LIB') { const o = L.toolById[r.loc]; o.reticles = o.reticles.filter(k => k !== key); if (o.reticle === key) o.reticle = null; }
+    r.loc = t.id; r.moves++; S.stats.retMoves++;
+    t.reticles.push(key);
+    while (t.reticles.length > CFG.retSlots) {
+      const old = t.reticles.find(k => k !== key && k !== t.reticle) || t.reticles[0];
+      t.reticles = t.reticles.filter(k => k !== old);
+      S.reticles[old].loc = 'LIB';
+      log('EAP', `${t.id} 내부 레티클 슬롯이 가득 참 → R-${old.toUpperCase()} 레티클 스토커로 반납`, lot);
+    }
+  }
+  // 스캐너 지정: 이 스텝을 처리할 수 있는 장비만
+  function dedicatedTool(lot, st) {
+    if (!st || !st.dedicate || !lot.scanner || !lot.scanner[st.dedicate]) return null;
+    const t = L.toolById[lot.scanner[st.dedicate]];
+    if (!t || t.state === 'UDT' || t.state === 'SDT') return null; // 지정 장비가 서 있으면 지정 해제(매칭 보정)
+    return t;
+  }
+  const allowedOn = (lot, t) => { const d = dedicatedTool(lot, curStep(lot)); return !d || d === t; };
+  const batchTool = t => !!t.batchCap;
+  F.batchTool = batchTool;
+  const batchUsed = t => t.buffer.length + (t.batch ? t.batch.length : 0) + t.outQ.length + t.ports.filter(p => p.lot || p.reserved).length;
+
   // RTD: 다음 스텝을 처리할 장비·포트 고르기
   function pickToolPort(group, lot, exclude) {
     const st = curStep(lot);
-    const tools = st && st.pin ? [L.toolById[st.pin]] : (L.toolsByGroup[group] || []);
+    const ded = dedicatedTool(lot, st);
+    let tools = st && st.pin ? [L.toolById[st.pin]] : ded ? [ded] : (L.toolsByGroup[group] || []);
+    if (group === 'DIF' && st && !st.pin) tools = tools.filter(t => !!st.batch === !!t.batchCap);
     const from = lotEdgePos(lot);
     let best = null, bestScore = Infinity;
     const considered = [];
@@ -168,7 +213,18 @@
       if (!ok || !free) return;
       const d = from ? L.routeDist(from.edge, from.pos, free.edge, free.offset) : 0;
       let score = toolLoad(t) * 400 + d * 0.5 + (t.state === 'SBY' ? 0 : 60) + (t.fdc && t.fdc.warned ? 500 : 0) + (t.pmWarned ? 150 : 0);
-      if (PHOTO[group] && F.FLAGS.lookahead && t.reticle && st && t.reticle !== st.key) score += 120;
+      if (PHOTO[group] && F.FLAGS.lookahead && st && retNeeded(st)) {
+        const rs = reticleState(t, st.key);
+        if (!rs.here) score += 120;
+        if (!rs.ok) score += 300;
+      }
+      if (st && st.batch && batchTool(t)) {
+        if (batchUsed(t) >= CFG.batchMax + 1) return;
+        // 같은 스텝 랏이 모이고 있는 퍼니스로 보낸다 (내부 버퍼·포트·예약 포함)
+        const sameKey = l => l && curStep(l) && curStep(l).key === st.key;
+        const gathering = t.buffer.filter(sameKey).length + t.ports.filter(p => sameKey(p.lot) || (p.reserved && sameKey(F.lotById(p.reserved)))).length;
+        score -= 350 * gathering;
+      }
       if (score < bestScore) { bestScore = score; best = { tool: t, port: free }; }
     });
     return { best, considered };
@@ -200,7 +256,12 @@
         const nx = lot.route[lot.idx + k];
         if (nx && S.sched.feed[nx.group]) { s += k === 1 ? 260 : 140; break; }
       }
-      if (tool && tool.reticle && st && tool.reticle === st.key) s += 200; // 같은 레티클 → 셋업 없음
+      if (tool && st && retNeeded(st)) {
+        if (tool.reticle === st.key) s += 200; // 같은 레티클 → 셋업 없음
+        else if (tool.reticles && tool.reticles.includes(st.key)) s += 120;
+        const rs = reticleState(tool, st.key);
+        if (!rs.ok) s -= 250;
+      }
     }
     return s;
   }
@@ -455,13 +516,17 @@
         // 장비 기준: 빈 포트마다 그 장비에 가장 맞는 랏 (같은 레티클 선호)
         const tools = (L.toolsByGroup[g] || []).filter(t => toolUp(t) && t.ports.some(portFree));
         tools.forEach(t => {
-          if (!list.length) return;
-          list.sort((a, b) => lotScore(b, t) - lotScore(a, t));
-          const lot = list.shift();
+          const cand = list.filter(l => allowedOn(l, t));
+          if (!cand.length) return;
+          cand.sort((a, b) => lotScore(b, t) - lotScore(a, t));
+          const lot = cand[0];
+          list.splice(list.indexOf(lot), 1);
           const port = t.ports.find(portFree);
           port.reserved = lot.id;
           const st = curStep(lot);
-          log('RTD', `${t.id} 빈 포트 ← ${lot.id} 선택 (점수 ${lotScore(lot, t).toFixed(0)}${t.reticle === st.key ? ', 같은 레티클 — 셋업 없음' : ''}${lot.prio === 'hot' ? ', 핫랏' : ''})`, lot);
+          const ded = dedicatedTool(lot, st);
+          if (ded) S.stats.dedicated++;
+          log('RTD', `${t.id} 빈 포트 ← ${lot.id} 선택 (점수 ${lotScore(lot, t).toFixed(0)}${t.reticle === st.key ? ', 같은 레티클 — 셋업 없음' : t.reticles.includes(st.key) ? ', 레티클 장비 안에 있음' : ''}${ded ? `, 스캐너 지정(${st.dedicate} 때와 같은 장비)` : ''}${lot.prio === 'hot' ? ', 핫랏' : ''})`, lot);
           createJob(lot, stockerPortFor(lot.loc.stk), port, '스토커 → 장비');
         });
         return;
@@ -610,13 +675,35 @@
       }
     });
     if (t.group === 'SRT') { sorterTick(t, dt); return; }
+    // 배치 장비: 처리 끝난 FOUP을 빈 로드포트로 내보낸다
+    while (t.outQ.length) {
+      const p = t.ports.find(portFree);
+      if (!p) break;
+      const lot = t.outQ.shift();
+      p.lot = lot; lot.loc = { type: 'port', port: p };
+      log('EAP', `${t.id} 배치 언로드 → ${p.id.split('-').pop()}로 ${lot.id} FOUP 반출`, lot);
+      if (lot._reject) { lot._reject = false; lot.state = 'HOLD'; dispatchLot(lot, p); }
+      else finishProcess(t, lot, true);
+    }
+    // 배치 장비: 도킹된 배치 스텝 FOUP을 내부 버퍼로 반입
+    if (batchTool(t)) t.ports.forEach(p => {
+      const c = p.lot;
+      if (c && !c.empty && c.state === 'QUEUE' && !c.hold && curStep(c) && curStep(c).batch) {
+        p.lot = null;
+        c.loc = { type: 'tool', tool: t };
+        c.state = 'BATCH'; c.batchSince = S.t;
+        t.buffer.push(c);
+        const same = t.buffer.filter(b => curStep(b).key === curStep(c).key).length;
+        log('EAP', `${t.id} ${c.id} FOUP을 장비 내부 버퍼로 반입 — ${curStep(c).name} 배치 ${same}/${CFG.batchMax}랏`, c);
+      }
+    });
     if (t.cur) {
       const lot = t.cur;
       if (t.phase === 'trackin' && S.t >= t.phaseT) {
         t.phase = 'run';
         lot.procStart = S.t;
         const st = curStep(lot);
-        lot.procDur = G[t.group].time * CFG.procScale * rnd(0.85, 1.15) * (lot.wafers / 25 * 0.4 + 0.6);
+        lot.procDur = t.batch ? G[t.group].time * CFG.procScale * rnd(1.25, 1.4) : G[t.group].time * CFG.procScale * rnd(0.85, 1.15) * (lot.wafers / 25 * 0.4 + 0.6);
         t.phaseT = S.t + lot.procDur;
         t.ideal = (t.ideal || 0) + G[t.group].time * CFG.procScale * (lot.wafers / 25 * 0.4 + 0.6);
         log('EAP', `${t.id} S6F11 PJ ${lot.id}-${lot.idx + 1} 시작 · 레시피 ${lot.ppid || st.key} · FDC 트레이스 수집 시작`, lot);
@@ -625,10 +712,12 @@
         t.progress = Math.min(1, (S.t - lot.procStart) / lot.procDur);
         const fd = F.CIM.waferTick(t, lot);
         if (fd && fd.alarm) { abortProcess(t, lot, fd); return; }
-        if (S.t >= t.phaseT) finishProcess(t, lot);
+        if (S.t >= t.phaseT) { if (t.batch) finishBatch(t); else finishProcess(t, lot); }
       }
     } else if (t.pendingDown) {
       goDown(t);
+    } else if (batchTool(t) && t.buffer.length && batchDecision(t)) {
+      // 배치 시작됨
     } else {
       t.ports.forEach(p => {
         if (p.lot && !p.lot.empty && p.lot.state === 'QUEUE' && p.lot.hold) {
@@ -638,7 +727,20 @@
       });
       const q = t.ports.filter(p => p.lot && !p.lot.empty && p.lot.state === 'QUEUE').map(p => p.lot)
         .sort((a, b) => (b.prio === 'hot') - (a.prio === 'hot') || a.arriveT - b.arriveT);
-      if (q.length) startProcess(t, q[0]);
+      // 포토: 레티클이 다른 스캐너에서 쓰이는 중이면 다음 랏
+      let pickLot = null;
+      for (const l of q) {
+        const st = curStep(l);
+        if (PHOTO[t.group] && retNeeded(st) && !l.monitor) {
+          const rs = reticleState(t, st.key);
+          if (!rs.ok) {
+            if (l._retWait !== rs.busyAt) { l._retWait = rs.busyAt; S.stats.retWaits++; log('EAP', `${t.id} ${l.id}: 레티클 R-${st.key.toUpperCase()}가 ${rs.busyAt}에서 사용 중 — 끝날 때까지 대기`, l, 'warn'); }
+            continue;
+          }
+        }
+        pickLot = l; break;
+      }
+      if (pickLot) startProcess(t, pickLot);
       else if (t.state === 'PRD') t.state = t.qualMode ? 'ENG' : 'SBY';
     }
   }
@@ -664,6 +766,20 @@
     lot.tool = t;
     lot.trace.push({ group: t.group, tool: t.id, name: st.name, no: st.no, rework: !!st.rework, t: S.t });
     log('MES', `TrackIn ${lot.id} @ ${t.id} · ${st.no ? st.no + '/' + F.ROUTE.length : '추가'} ${st.name} · S16F11 PRJobCreate, S14F9 CJ 생성`, lot);
+    if (PHOTO[t.group] && retNeeded(st) && !lot.monitor) {
+      const rs = reticleState(t, st.key);
+      if (!rs.here) {
+        t.phaseT += rs.delay;
+        log('MCS', `레티클 R-${st.key.toUpperCase()} 반송: ${rs.from} → ${t.id} (${rs.delay}s, 레티클 포드)`, lot);
+        takeReticle(t, st.key, lot);
+      }
+      lot.scanner = lot.scanner || {};
+      lot.scanner[st.key] = t.id;
+      if (st.dedicate) {
+        const want = lot.scanner[st.dedicate];
+        log('MES', want === t.id ? `스캐너 지정 충족: ${st.dedicate} 때와 같은 ${t.id} — 오버레이 정합 유지` : `스캐너 지정 해제: ${want || '기록 없음'} 사용 불가 → ${t.id}에서 매칭 보정 적용`, lot, want === t.id ? 'info' : 'warn');
+      }
+    }
     if (PHOTO[t.group]) {
       if (t.reticle !== st.key) {
         t.phaseT += CFG.setupDur;
@@ -679,6 +795,81 @@
     emit('trackin', { lot, tool: t });
   }
 
+  // 배치 구성 판단: 지금 돌릴지, 더 모을지
+  function batchDecision(t) {
+    if (t.cur || t.outQ.length || !toolUp(t)) return false;
+    const groups = {};
+    t.buffer.forEach(l => (groups[curStep(l).key] = groups[curStep(l).key] || []).push(l));
+    let best = null, why = '';
+    Object.keys(groups).forEach(key => {
+      const lots = groups[key];
+      const oldest = Math.max(...lots.map(l => S.t - l.batchSince));
+      const qRisk = lots.some(l => { const st = curStep(l); return st.qLimit && l.qStart !== null && st.qLimit - (S.t - l.qStart) < CFG.batchQGuard; });
+      const hot = lots.some(l => l.prio === 'hot');
+      // 이 배치에 합류할 랏이 오고 있나
+      // 최대 대기 안에 도착할 것으로 보이는 랏 (1~3 스텝 앞에 있는 랏까지 도착 예정 시간으로 본다)
+      const left = CFG.batchMaxWait - oldest + 15;
+      const coming = S.lots.filter(l => {
+        if (!isWip(l) || t.buffer.includes(l) || l.hold) return false;
+        for (let k = 0; k <= 2; k++) {
+          const st = l.route[l.idx + k];
+          if (st && st.key === key) {
+            const eta = k * 75 + (k === 0 ? (l.state === 'MOVE' ? 15 : 25) : (l.state === 'PROC' && l.tool ? Math.max(0, l.tool.phaseT - S.t) : 40));
+            return eta < left;
+          }
+        }
+        return false;
+      }).length;
+      let go = '', wait = '';
+      if (lots.length >= CFG.batchMax) go = `배치 가득 참 ${lots.length}/${CFG.batchMax}랏`;
+      else if (qRisk) go = `Q-time 임박 랏이 있어 ${lots.length}랏으로 즉시 시작`;
+      else if (oldest > CFG.batchMaxWait) go = `최대 대기 ${CFG.batchMaxWait}s 초과 → ${lots.length}랏으로 시작`;
+      else if (hot && oldest > 10) go = `핫랏 포함 → ${lots.length}랏으로 시작`;
+      else if (!coming) go = `더 올 랏 없음 → ${lots.length}랏으로 시작`;
+      else wait = `${G[t.group].name} ${t.id}: ${curStep(lots[0]).name} 배치 ${lots.length}/${CFG.batchMax}랏 — ${coming}랏 도착 예정, 최대 ${Math.max(0, CFG.batchMaxWait - oldest).toFixed(0)}s 더 대기`;
+      if (go && (!best || lots.length > best.length || qRisk)) { best = lots; why = go; }
+      if (wait && t._batchMsg !== key + lots.length + coming) { t._batchMsg = key + lots.length + coming; log('RTD', wait, lots[0]); }
+    });
+    if (!best) return false;
+    startBatch(t, best, why);
+    return true;
+  }
+  function startBatch(t, lots, why) {
+    const st = curStep(lots[0]);
+    const ok = [];
+    lots.forEach(l => {
+      t.buffer = t.buffer.filter(b => b !== l);
+      const s2 = curStep(l);
+      if (s2.qLimit && l.qStart !== null && S.t - l.qStart > s2.qLimit) {
+        const over = (S.t - l.qStart).toFixed(0);
+        S.stats.qviol++;
+        log('MES', `배치 투입 제외: ${l.id} Q-time 초과 (${over}s > ${s2.qLimit}s)`, l, 'alarm');
+        holdLot(l, `Q-time 초과 ${over}s / 한계 ${s2.qLimit}s`, rnd(8, 12), 'reclean');
+        l.qStart = null; l._reject = true; l.state = 'HOLD';
+        t.outQ.push(l);
+      } else ok.push(l);
+    });
+    if (!ok.length) return;
+    S.stats.batches++; S.stats.batchLots += ok.length;
+    t.batch = ok;
+    t.cur = ok[0];
+    t.state = 'PRD'; t.phase = 'trackin'; t.phaseT = S.t + CFG.trackInDur; t.progress = 0;
+    ok.forEach(l => {
+      l.state = 'PROC'; l.tool = t;
+      l.trace.push({ group: t.group, tool: t.id, name: st.name, no: st.no, rework: !!st.rework, t: S.t });
+    });
+    log('RTD', `${t.id} 배치 시작: ${why} — ${ok.map(l => l.id).join(', ')} (웨이퍼 ${ok.reduce((a, l) => a + l.wafers, 0)}장)`, ok[0], 'good');
+    log('MES', `TrackIn 배치 ${ok.length}랏 @ ${t.id} · ${st.no}/${F.ROUTE.length} ${st.name} · S16F11 PRJobCreate ×${ok.length}, S14F9 CJ 1개`, ok[0]);
+    t.phaseT += F.CIM.trackIn(t, ok[0], st);
+    ok.forEach(l => emit('trackin', { lot: l, tool: t }));
+  }
+  function finishBatch(t) {
+    const lots = t.batch;
+    t.batch = null; t.cur = null; t.phase = null; t.progress = 0; t.state = 'SBY';
+    log('EAP', `${t.id} 배치 처리 완료 — ${lots.length}랏 순서대로 언로드`, lots[0]);
+    lots.forEach(l => { l.state = 'UNLOAD'; t.outQ.push(l); });
+  }
+
   function abortProcess(t, lot, r) {
     const sd = F.SENSORS[t.group];
     const n = lot.wafers;
@@ -689,19 +880,31 @@
     t.badW = (t.badW || 0) + affected;
     t.cur = null; t.phase = null; t.progress = 0;
     lot.tool = null;
-    holdLot(lot, `FDC 인터락 — ${r.cls}, 웨이퍼 ${r.w}/${n}에서 처리 중단`, rnd(9, 13), 'fdc');
-    lot.hold.affected = affected;
-    lot.state = 'HOLD';
-    dispatchLot(lot, lot.loc.port);
+    if (t.batch) {
+      // 배치 전체 중단: 모든 랏 홀드 후 언로드
+      t.batch.forEach(l => {
+        l.tool = null;
+        holdLot(l, `FDC 인터락 — ${r.cls}, 배치 처리 중단`, rnd(9, 13), 'fdc');
+        l.hold.affected = 1; l.state = 'HOLD'; l._reject = true;
+        t.outQ.push(l);
+      });
+      t.batch = null;
+    } else {
+      holdLot(lot, `FDC 인터락 — ${r.cls}, 웨이퍼 ${r.w}/${n}에서 처리 중단`, rnd(9, 13), 'fdc');
+      lot.hold.affected = affected;
+      lot.state = 'HOLD';
+      dispatchLot(lot, lot.loc.port);
+    }
     t.pendingDown = 'UDT';
     t.downReason = `FDC 인터락: ${r.cls}`;
     goDown(t);
     emit('fdc-alarm', { lot, tool: t });
   }
 
-  function finishProcess(t, lot) {
+  function finishProcess(t, lot, batched) {
     const st = curStep(lot);
-    t.cur = null; t.phase = null; t.progress = 0; t.moves++;
+    if (!batched) { t.cur = null; t.phase = null; t.progress = 0; }
+    t.moves++;
     if (!lot.monitor) S.moves++;
     lot.state = 'DONEP';
     lot.tool = null;
@@ -1198,6 +1401,11 @@
   F.lotPos = function (lot) {
     const loc = lot.loc;
     if (!loc) return null;
+    if (loc.type === 'tool') {
+      const t = loc.tool, all = [...t.buffer, ...(t.batch || []), ...t.outQ];
+      const i = Math.max(0, all.indexOf(lot));
+      return { x: t.left ? t.x + 16 + (i % 3) * 14 : t.x + 22 + (i % 3) * 14, y: t.y + 24 + Math.floor(i / 3) * 14 };
+    }
     if (loc.type === 'port') return { x: loc.port.x, y: loc.port.y };
     if (loc.type === 'veh') return L.pointOn(loc.veh.edge, loc.veh.pos);
     if (loc.type === 'stk') {

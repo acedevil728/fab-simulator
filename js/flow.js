@@ -21,7 +21,24 @@
   MODULES.forEach((m, i) => (m.end = i + 1 < MODULES.length ? MODULES[i + 1].start : R.length));
   const modOf = i => MODULES.findIndex(m => i >= m.start && i < m.end);
 
-  const FL = { i: 0, p: 0, play: true, dur: 4500, sub: false, last: 0, raf: 0, sub0: null };
+  const FL = { i: 0, p: 0, play: true, dur: 4500, sub: false, last: 0, raf: 0, sub0: null, mode: '2d', v3: null };
+  // 2D 단면 / 3D 구조 전환
+  async function setMode(m) {
+    FL.mode = m;
+    $('fl-m2').classList.toggle('on', m === '2d'); $('fl-m3').classList.toggle('on', m === '3d');
+    $('fl-xs').hidden = m === '3d'; $('fl-legend').hidden = m === '3d';
+    $('fl-3d').hidden = m !== '3d'; $('fl-legend3').hidden = m !== '3d';
+    if (m === '3d' && !FL.v3) {
+      $('fl-3d').innerHTML = '<p class="f3-msg">3D 구조를 불러오는 중…</p>';
+      try { await F.loadThree(); } catch (e) { $('fl-3d').innerHTML = '<p class="f3-msg">3D 라이브러리를 불러오지 못했습니다.</p>'; return; }
+      $('fl-3d').innerHTML = '';
+      FL.v3 = F.FinFET3D.make($('fl-3d'), $('fl-legend3'));
+    }
+    if (FL.v3) FL.v3.resize();
+    if (m === '2d') xs.resize();
+  }
+  $('fl-m2').addEventListener('click', () => setMode('2d'));
+  $('fl-m3').addEventListener('click', () => setMode('3d'));
   const xs = F.makeXs($('fl-xs'), $('fl-legend'));
 
   // 모듈 칩과 115칸 띠
@@ -49,9 +66,12 @@
     FL.p = 0;
     renderStep();
   }
-  function open(i) {
+  function open(i, opt) {
+    opt = opt || {};
     if (!dlg.open) dlg.showModal();
     xs.resize();
+    setMode(opt.mode || FL.mode);
+    if (opt.play !== undefined) { FL.play = opt.play; $('fl-play').textContent = FL.play ? '❚❚ 멈춤' : '▶ 재생'; }
     go(i || 0);
     FL.last = performance.now();
     cancelAnimationFrame(FL.raf);
@@ -103,7 +123,8 @@
     // 단면: 가상의 랏 하나가 지금 이 스텝을 처리 중인 것처럼 그린다
     const s = R[FL.i];
     const fake = { id: 'FLOW', route: R, idx: FL.i, xsNo: FL.i ? R[FL.i - 1].no : 0, state: 'PROC', tool: { phase: 'run', progress: p } };
-    xs.draw(fake, now);
+    if (FL.mode === '3d' && FL.v3) { FL.v3.set(fake.xsNo, s.no, p); FL.v3.render(); }
+    else xs.draw(fake, now);
     // 세부 단계
     const j = Math.max(0, sub.list.findIndex(x => p >= x.f0 && p < x.f1));
     const x = sub.list[j];
@@ -117,5 +138,5 @@
     $('fl-bar').style.width = (p * 100) + '%';
     FL.raf = requestAnimationFrame(loop);
   }
-  window.addEventListener('resize', () => { if (dlg.open) xs.resize(); });
+  window.addEventListener('resize', () => { if (dlg.open) { xs.resize(); if (FL.v3) FL.v3.resize(); } });
 })(window.FAB);
