@@ -76,10 +76,12 @@
     F.focusTool = t;
     setTab(t.cur ? 'ctl' : 'log');
   });
-  $('z-in').addEventListener('click', () => F.zoom.in());
-  $('z-out').addEventListener('click', () => F.zoom.out());
-  $('z-fit').addEventListener('click', () => F.zoom.fit());
-  $('z-follow').addEventListener('click', () => F.zoom.follow());
+  const v3 = () => F.view3d && F.view3d.active;
+  $('z-in').addEventListener('click', () => (v3() ? F.view3d.zoom(1.5) : F.zoom.in()));
+  $('z-out').addEventListener('click', () => (v3() ? F.view3d.zoom(1 / 1.5) : F.zoom.out()));
+  $('z-fit').addEventListener('click', () => { if (v3()) { F.R.follow = false; F.renderFab.syncFollowBtn(); F.view3d.fit(); } else F.zoom.fit(); });
+  $('z-follow').addEventListener('click', () => { F.zoom.follow(); if (v3() && F.R.follow) F.view3d.focusLot(); });
+  $('z-3d').addEventListener('click', () => F.view3d.toggle());
   $('sel-r2r').addEventListener('change', () => F.charts.drawControl(F.lotById(F.selected)));
   $('sel-spc').addEventListener('change', () => F.charts.drawControl(F.lotById(F.selected)));
   $('btn-help').addEventListener('click', () => $('dlg-help').showModal());
@@ -355,7 +357,7 @@
     last = now;
     if (!paused && !document.querySelector('dialog[open]:not(.live)')) F.step(dt * speed);
     if (F.selected && !F.lotById(F.selected) && S.mergedTo && S.mergedTo[F.selected]) F.select(S.mergedTo[F.selected], F.R.follow);
-    F.renderFab.draw(now);
+    if (F.view3d && F.view3d.active) F.view3d.render(now); else F.renderFab.draw(now);
     const lot = F.lotById(F.selected);
     F.xs.draw(lot, now);
     F.trace.draw(lot, now);

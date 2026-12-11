@@ -41,6 +41,7 @@
 <main class="grid">
   <section class="floor" aria-label="팹 평면도">
     <canvas id="fab"></canvas>
+    <div id="fab3d" class="fab3d" hidden></div>
     <div class="legend" id="legend">
       <div class="lg-row"><span class="lamp prd"></span>생산 PRD<span class="lamp sby"></span>대기 SBY<span class="lamp eng"></span>인증 ENG<span class="lamp sdt"></span>PM SDT<span class="lamp udt"></span>고장 UDT</div>
       <div class="lg-row"><span class="foup n"></span>랏<span class="foup h"></span>핫랏<span class="foup o"></span>홀드<span class="foup m"></span>모니터<span class="foup e"></span>빈 FOUP<span class="foup s"></span>선택</div>
@@ -52,6 +53,7 @@
       <span id="z-level">100%</span>
       <button id="z-fit" class="text">전체 보기</button>
       <button id="z-follow" class="text" aria-pressed="false">랏 따라가기</button>
+      <button id="z-3d" class="text">3D 보기</button>
     </div>
     <div class="minimap"><canvas id="minimap"></canvas></div>
     <p class="zoomhint">휠: 확대·축소 · 드래그: 이동 · 더블클릭: 랏으로 최대 확대 (장비 내부가 보입니다)</p>
@@ -335,6 +337,10 @@
         </ul>
       </section>
       <section>
+        <h3>3D 보기</h3>
+        <p>평면도 오른쪽 위 <b>3D 보기</b>를 누르면 같은 팹을 입체로 봅니다. 천장 레일(약 4.6m)을 달리는 OHT가 벨트로 FOUP을 로드포트까지 내렸다 올리는 모습, 장비 높이, 4단 선반 스토커와 크레인이 보입니다. 왼쪽 드래그로 회전, 오른쪽 드래그로 이동, 휠로 확대합니다. 장비에 가까이 가면 외벽이 투명해지고 챔버·트랙·연마판·퍼니스 튜브 같은 내부 모듈과 움직이는 웨이퍼가 보입니다. 장비를 누르면 가까이 날아가고, 한 번 더 누르면 공정 상세가 열립니다. FOUP을 누르면 따라갑니다. 3D 라이브러리(Three.js)는 처음 켤 때 인터넷에서 받습니다.</p>
+      </section>
+      <section>
         <h3>공정 흐름</h3>
         <p>위쪽 <b>공정 흐름</b> 버튼은 랏·물류와 상관없이 115스텝을 처음부터 순서대로 재생합니다. 단면이 쌓이는 모습과 각 스텝의 세부 단계 애니메이션, 장비 그룹 재방문 횟수를 함께 봅니다. 구간 버튼이나 115칸 띠를 눌러 원하는 곳으로 건너뛸 수 있고, 속도를 늦추거나 ←/→ 키로 한 스텝씩 넘길 수 있습니다.</p>
       </section>
@@ -376,6 +382,7 @@
 <script src="js/flow.js"></script>
 <script src="js/dashboard.js"></script>
 <script src="js/tour.js"></script>
+<script src="js/fab3d.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

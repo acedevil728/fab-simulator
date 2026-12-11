@@ -405,3 +405,11 @@ label.inline { font-size: 13px; display: inline-flex; gap: 6px; align-items: cen
 .fl-visits div div small { color: var(--faint); }
 .fl-visits div div i { position: absolute; left: 0; bottom: 1px; height: 3px; border-radius: 2px; }
 @media (max-width: 1100px) { .fl-body { grid-template-columns: 1fr; } .fl-xs canvas { min-height: 260px; } }
+
+/* 3D */
+.fab3d { position: absolute; inset: 0; background: #E8EDF0; }
+.fab3d canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.fab3d[hidden] { display: none; }
+.f3-msg { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; background: #fff; border: 1px solid var(--rule); border-radius: 6px; padding: 10px 14px; font-size: 13px; max-width: 420px; }
+.floor.is3d .minimap { display: none !important; }
+.zoomctl, .legend, .zoomhint { z-index: 3; }
