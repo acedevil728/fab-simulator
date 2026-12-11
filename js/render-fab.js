@@ -764,7 +764,7 @@
       const q = t.ports.map(p => p.lot ? p.lot.id : p.reserved ? '예약:' + p.reserved : '빈 포트').join(' / ');
       text = `${t.id}  ${g.name}\nE10 ${t.state} — ${STATE_KO[t.state]}${t.pendingDown ? ' (정지 예정)' : ''}\n` +
         (t.cur ? `처리 중 ${t.cur.id} · ${F.curStep(t.cur).name} ${(t.progress * 100).toFixed(0)}%\n` : '') +
-        `로드포트 ${q}\n가동률 ${(t.prdTime / Math.max(1, t.upTime) * 100).toFixed(0)}% · 처리 ${t.moves}랏`;
+        `로드포트 ${q}\n가동률 ${(t.prdTime / Math.max(1, t.upTime) * 100).toFixed(0)}% · 처리 ${t.moves}랏\n클릭: 공정 상세`;
     } else if (h.kind === 'lot') {
       const l = h.ref, st = F.curStep(l);
       text = `${l.id} ${l.product}${l.prio === 'hot' ? ' · 핫랏' : ''}${l.hold ? ' · 홀드' : ''}\n${st ? `다음 ${l.idx + 1}/${l.route.length} ${st.name}` : '팹 아웃'}\n클릭하면 추적합니다`;
@@ -863,7 +863,7 @@
     if (!h) return;
     if (h.kind === 'lot') F.select(h.ref.id, true);
     else if (h.kind === 'veh') { const l = h.ref.carrying || (h.ref.job && h.ref.job.lot); if (l) F.select(l.id, true); }
-    else if (h.kind === 'tool') { if (h.ref.cur) F.select(h.ref.cur.id, true); F.showTool && F.showTool(h.ref); }
+    else if (h.kind === 'tool') { if (h.ref.cur) F.select(h.ref.cur.id, false); F.focusTool = h.ref; F.stepDetail.openTool(h.ref); }
   });
 
   window.addEventListener('resize', resize);

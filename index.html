@@ -28,7 +28,8 @@
     <div class="speed" role="group" aria-label="재생 속도">
       <button data-speed="1">1×</button><button data-speed="2" class="on">2×</button><button data-speed="4">4×</button><button data-speed="8">8×</button><button data-speed="16">16×</button><button data-speed="32">32×</button><button data-speed="64">64×</button>
     </div>
-    <button id="btn-tour" class="ctl text primary">랏 일생 투어</button>
+    <button id="btn-flow" class="ctl text primary">공정 흐름</button>
+    <button id="btn-tour" class="ctl text">랏 일생 투어</button>
     <button id="btn-dash" class="ctl text">대시보드</button>
     <button id="btn-release" class="ctl text">랏 투입</button>
     <button id="btn-alarm" class="ctl text">장비 알람</button>
@@ -76,6 +77,7 @@
         <div class="lot-actions">
           <button id="btn-hot" class="mini">핫랏 지정</button>
           <button id="btn-hold" class="mini">홀드</button>
+          <button id="btn-stepd" class="mini">공정 상세</button>
           <button id="btn-prev" class="mini" aria-label="이전 랏">‹</button>
           <button id="btn-next" class="mini" aria-label="다음 랏">›</button>
         </div>
@@ -87,7 +89,7 @@
         <div class="e84-head"><strong>E84 핸드오프</strong><span id="e84-cap">이 랏이 OHT와 로드포트 사이를 오갈 때 신호가 켜집니다</span></div>
         <canvas id="e84" height="128"></canvas>
       </div>
-      <div class="steps-head"><strong>라우트</strong><span id="steps-cap"></span></div>
+      <div class="steps-head"><strong>라우트</strong><span id="steps-cap"></span><span class="steps-hint">스텝을 누르면 공정 상세</span></div>
       <ol class="steps" id="steps"></ol>
     </div>
 
@@ -206,6 +208,89 @@
   </div>
 </dialog>
 
+<dialog id="dlg-step" class="stepd live">
+  <div class="sd-wrap">
+    <header>
+      <div class="sd-head">
+        <h2 id="sd-title"></h2>
+        <p id="sd-sub"></p>
+        <p id="sd-detail" class="sd-detail"></p>
+        <div class="sd-pickrow"><select id="sd-pick" aria-label="같은 장비 그룹의 스텝"></select><span id="sd-pick-cap"></span></div>
+      </div>
+      <div class="sd-nav">
+        <button class="ctl text" id="sd-prev">‹ 이전 스텝</button>
+        <button class="ctl text" id="sd-next">다음 스텝 ›</button>
+        <button class="ctl text" id="sd-close">닫기</button>
+      </div>
+    </header>
+    <div class="sd-body">
+      <ol class="sd-steps" id="sd-steps"></ol>
+      <div class="sd-main">
+        <canvas id="sd-anim"></canvas>
+        <div class="sd-ctl">
+          <button class="mini" id="sd-play" aria-label="자동 넘김">❚❚</button>
+          <span id="sd-pos"></span>
+          <label>단계당 <select id="sd-speed"><option value="7000">7초 (느리게)</option><option value="4500" selected>4.5초</option><option value="2500">2.5초 (빠르게)</option></select></label>
+          <label><input type="checkbox" id="sd-pause" checked> 보는 동안 팹 일시정지</label>
+          <label><input type="checkbox" id="sd-follow"> 실제 랏 위치에 맞추기</label>
+        </div>
+        <h3 id="sd-name"></h3>
+        <dl class="sd-cond" id="sd-cond"></dl>
+        <p id="sd-desc" class="sd-desc"></p>
+      </div>
+      <aside class="sd-info" id="sd-info"></aside>
+    </div>
+    <p class="sd-note">조건은 교과서·공개 문헌 수준의 대표값입니다. 실제 양산 레시피는 공개되지 않으며 장비와 공정마다 다릅니다. 시뮬레이터의 시간 비중은 화면 표시용입니다.</p>
+  </div>
+</dialog>
+
+<dialog id="dlg-flow" class="flowd">
+  <div class="fl-wrap">
+    <header>
+      <div>
+        <h2>공정 흐름 — 랏 없이 FinFET 115스텝 따라가기</h2>
+        <p>웨이퍼 한 장이 처음부터 끝까지 거치는 순서입니다. 물류·대기 없이 공정만 재생합니다. 팹 시뮬레이션은 이 창을 보는 동안 멈춥니다.</p>
+      </div>
+      <button class="ctl text" id="fl-close">닫기</button>
+    </header>
+    <nav class="fl-mods" id="fl-mods" aria-label="공정 구간"></nav>
+    <div class="fl-strip" id="fl-strip" aria-label="115개 스텝"></div>
+    <p class="fl-mod-desc" id="fl-mod-desc"></p>
+    <div class="fl-ctl">
+      <button class="ctl text" id="fl-first">처음으로</button>
+      <button class="ctl text" id="fl-prev">‹ 이전</button>
+      <button class="ctl text primary" id="fl-play">❚❚ 멈춤</button>
+      <button class="ctl text" id="fl-next">다음 ›</button>
+      <label>스텝당 <select id="fl-speed"><option value="8000">8초 (천천히)</option><option value="4500" selected>4.5초</option><option value="2500">2.5초</option><option value="1200">1.2초 (훑어보기)</option></select></label>
+      <label><input type="checkbox" id="fl-sub"> 세부 단계마다 충분히 보기 (단계당 약 2.4초)</label>
+      <div class="fl-bar"><i id="fl-bar"></i></div>
+    </div>
+    <div class="fl-body">
+      <section class="fl-xs">
+        <canvas id="fl-xs"></canvas>
+        <div class="xs-legend" id="fl-legend"></div>
+      </section>
+      <section class="fl-step">
+        <div class="fl-no" id="fl-no"></div>
+        <h3 id="fl-name"></h3>
+        <p class="fl-meta" id="fl-meta"></p>
+        <p class="fl-desc" id="fl-desc"></p>
+        <p class="fl-re" id="fl-reentry"></p>
+        <canvas id="fl-anim"></canvas>
+        <div class="fl-subname" id="fl-subname"></div>
+        <div class="fl-subcond" id="fl-subcond"></div>
+        <ol class="fl-subs" id="fl-subs"></ol>
+        <p class="fl-tools">장비: <span id="fl-tools"></span> <button class="mini" id="fl-detail">제어 정보까지 자세히</button></p>
+      </section>
+      <section class="fl-visits">
+        <h4>지금까지 장비 그룹 방문</h4>
+        <div id="fl-visits"></div>
+        <p class="hint">8대 공정은 한 번씩 지나가는 순서가 아닙니다. 막대가 레이어마다 조금씩 채워지는 것이 재진입입니다.</p>
+      </section>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="dlg-help" class="help">
   <div class="help-wrap">
     <header><h2>이 화면 읽는 법</h2><button class="ctl text" id="help-close">닫기</button></header>
@@ -250,6 +335,14 @@
         </ul>
       </section>
       <section>
+        <h3>공정 흐름</h3>
+        <p>위쪽 <b>공정 흐름</b> 버튼은 랏·물류와 상관없이 115스텝을 처음부터 순서대로 재생합니다. 단면이 쌓이는 모습과 각 스텝의 세부 단계 애니메이션, 장비 그룹 재방문 횟수를 함께 봅니다. 구간 버튼이나 115칸 띠를 눌러 원하는 곳으로 건너뛸 수 있고, 속도를 늦추거나 ←/→ 키로 한 스텝씩 넘길 수 있습니다.</p>
+      </section>
+      <section>
+        <h3>공정 상세</h3>
+        <p>랏 추적 탭의 라우트에서 스텝을 누르거나, 재진입 경로 차트의 점, 평면도나 장비 탭의 장비, 랏 머리의 <b>공정 상세</b> 버튼을 누르면 그 스텝 안에서 일어나는 세부 단계(예: 포토의 HMDS → 코팅 → 베이크 → 정렬 → 노광 → PEB → 현상)와 대표 조건, 작은 애니메이션, R2R·FDC·SPC·Q-time 정보가 열립니다. 그 스텝을 지금 처리 중인 랏이 있으면 몇 번째 웨이퍼가 어느 세부 단계에 있는지 따라갑니다.</p>
+      </section>
+      <section>
         <h3>평면도 조작</h3>
         <p>마우스 휠로 확대·축소, 드래그로 이동합니다. 랏(FOUP)이나 OHT를 누르면 그 랏을 따라 화면이 움직이고, 더블클릭하면 랏이 화면 가운데에 크게 보일 때까지 확대합니다. 드래그하면 따라가기가 풀리고, <b>랏 따라가기</b> 버튼으로 다시 켭니다. 단축키: + − 확대, 0 전체 보기, F 따라가기.</p>
       </section>
@@ -279,6 +372,8 @@
 <script src="js/trace.js"></script>
 <script src="js/charts.js"></script>
 <script src="js/backend.js"></script>
+<script src="js/procdetail.js"></script>
+<script src="js/flow.js"></script>
 <script src="js/dashboard.js"></script>
 <script src="js/tour.js"></script>
 <script src="js/ui.js"></script>

@@ -1,7 +1,5 @@
 /* 웨이퍼 단면 (FinFET): 핀 방향 단면(NMOS 2게이트 + PMOS 2게이트)과 게이트 방향 단면(핀 4개) */
 (function (F) {
-  const canvas = document.getElementById('xsec');
-  const ctx = canvas.getContext('2d');
   const W = 1000, H = 430;
   const BG = '#FBFCFD';
   const K = k => F.STEP_NO[k];
@@ -197,8 +195,11 @@
   ].map(([m, a, b, r]) => ({ m, from: num(a), to: num(b), r }));
   const PRI = [['fin_ph', 'fin_metch', 14, 16, [[0, 52], [90, 192], [230, 300]]]].map(([a, b, y, h, open]) => ({ from: K(a), to: K(b), y, h, open }));
 
-  let view = { yTop: 200 };
   const Y_BOT = 415;
+  // 캔버스마다 따로 그릴 수 있게 (메인 단면, 공정 흐름 화면)
+  function makeXs(canvas, lgEl) {
+  const ctx = canvas.getContext('2d');
+  let view = { yTop: 200 };
   function resize() {
     const r = canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
@@ -246,9 +247,12 @@
     const target = Math.min(235, topSurface(done) - 52);
     if (v.lot !== lot.id) { v.yTop = target; v.lot = lot.id; }
     v.yTop += (target - v.yTop) * 0.08;
-    const insetW = Math.min(v.w * 0.3, 230);
-    const mainW = v.w - insetW - 16;
-    const s = Math.min((mainW - 16) / W, (v.h - 30) / (Y_BOT - v.yTop));
+    // 캔버스가 세로로 길면 게이트 방향 단면을 아래에 둔다
+    const stack = v.h > v.w * 0.55;
+    const insetW = stack ? Math.min(v.w * 0.6, 340) : Math.min(v.w * 0.3, 230);
+    const mainW = stack ? v.w : v.w - insetW - 16;
+    const mainH = stack ? v.h * 0.6 : v.h;
+    const s = Math.min((mainW - 16) / W, (mainH - 30) / (Y_BOT - v.yTop));
     const ox = 10, oy = 4 - v.yTop * s;
     ctx.setTransform(v.dpr * s, 0, 0, v.dpr * s, v.dpr * ox, v.dpr * oy);
     ctx.save();
@@ -287,7 +291,7 @@
     ctx.textAlign = 'left';
 
     // 게이트 방향 단면
-    const ix = v.w - insetW - 6, iy = 6, ih = Math.min(v.h - 34, insetW * IH / IW + 18);
+    const ix = stack ? 10 : v.w - insetW - 6, iy = stack ? mainH + 8 : 6, ih = stack ? Math.min(v.h - mainH - 14, insetW * IH / IW + 18) : Math.min(v.h - 34, insetW * IH / IW + 18);
     ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
     ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#D2D9DF'; ctx.lineWidth = 1;
     ctx.fillRect(ix, iy, insetW, ih); ctx.strokeRect(ix + 0.5, iy + 0.5, insetW - 1, ih - 1);
@@ -311,7 +315,7 @@
     });
     ctx.globalAlpha = 1;
 
-    const lg = document.getElementById('xs-legend');
+    const lg = lgEl;
     const key = [...used].join(',');
     if (lg.dataset.k !== key) {
       lg.dataset.k = key;
@@ -355,6 +359,9 @@
     }
   }
 
+  return { resize, draw, canvas };
+  }
+
   function topSurface(done) {
     const ge = k => done >= K(k);
     if (ge('pass')) return 30; if (ge('imd3')) return 60; if (ge('imd2')) return 110; if (ge('imd1')) return 160;
@@ -362,6 +369,7 @@
     if (ge('sti_fill')) return 240; if (ge('mand')) return 252; return 280;
   }
 
-  window.addEventListener('resize', resize);
-  F.xs = { resize, draw };
+  F.makeXs = makeXs;
+  F.xs = makeXs(document.getElementById('xsec'), document.getElementById('xs-legend'));
+  window.addEventListener('resize', F.xs.resize);
 })(window.FAB);

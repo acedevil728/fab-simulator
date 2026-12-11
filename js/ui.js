@@ -46,7 +46,15 @@
     speed = v;
     document.querySelectorAll('.speed button').forEach(x => x.classList.toggle('on', +x.dataset.speed === v));
   }
-  F.setPaused = setPaused; F.setSpeed = setSpeed; F.setTab = setTab;
+  F.setPaused = setPaused; F.setSpeed = setSpeed; F.setTab = setTab; F.isPaused = () => paused;
+  $('steps').addEventListener('click', e => {
+    const li = e.target.closest('li'); const l = F.lotById(F.selected);
+    if (li && l) F.stepDetail.open(l.route[+li.dataset.i], l);
+  });
+  $('btn-stepd').addEventListener('click', () => {
+    const l = F.lotById(F.selected); if (!l) return;
+    F.stepDetail.open(F.curStep(l) || l.route[l.route.length - 1], l);
+  });
   $('lot-sub').addEventListener('click', e => { const r = e.target.closest('.rel'); if (r && F.lotById(r.dataset.l)) F.select(r.dataset.l, true); });
   $('btn-play').addEventListener('click', () => setPaused(!paused));
   document.querySelectorAll('.speed button').forEach(b => b.addEventListener('click', () => setSpeed(+b.dataset.speed)));
@@ -60,6 +68,7 @@
   });
   $('btn-dash').addEventListener('click', () => F.dash.open());
   $('btn-tour').addEventListener('click', () => F.tour.start());
+  $('btn-flow').addEventListener('click', () => F.flow.open(0));
   $('btn-alarm').addEventListener('click', () => {
     const t = F.forceDown();
     if (!t) return;
@@ -175,7 +184,7 @@
       const ol = $('steps');
       ol.innerHTML = l.route.map((s, i) => {
         const cls = [i < l.idx ? 'done' : '', i === l.idx ? 'cur' : '', s.rework ? 'rw' : ''].join(' ');
-        return `<li class="${cls}"><span class="n">${i + 1}</span><span class="c" style="background:${CATS[s.cat].color}"></span><span class="nm" title="${s.detail || ''}">${s.name}</span><span class="g">${G[s.group].name}</span></li>`;
+        return `<li class="${cls}" data-i="${i}"><span class="n">${i + 1}</span><span class="c" style="background:${CATS[s.cat].color}"></span><span class="nm" title="${s.detail || ''}">${s.name}</span><span class="g">${G[s.group].name}</span></li>`;
       }).join('');
       const cur = ol.children[Math.min(l.idx, l.route.length - 1)];
       if (cur) ol.scrollTop = Math.max(0, cur.offsetTop - ol.offsetTop - 80);
@@ -292,7 +301,7 @@
         const lamp = { PRD: 'prd', SBY: 'sby', SDT: 'sdt', UDT: 'udt' }[t.state];
         const lot = t.cur ? t.cur.id : t.ports.map(p => p.lot ? p.lot.id : '').filter(Boolean).join(' ') || '—';
         const fd = t.fdc.warned ? '<span class="fdcw" title="FDC 경고">!</span> ' : '';
-        html += `<div class="eq-row ${flashTool === t.id ? 'flash' : ''}" data-t="${t.id}"><span class="lamp ${lamp}"></span><b>${t.id}</b><span class="st">${t.state}${t.pendingDown ? '*' : ''}</span><span>${fd}${lot}</span><span class="pm" title="PM 카운터">PM ${Math.round(t.wafersPM / t.pmLimit * 100)}%</span><span class="ut">${Math.round(u * 100)}%</span></div>`;
+        html += `<div class="eq-row ${flashTool === t.id ? 'flash' : ''}" data-t="${t.id}" title="누르면 이 장비의 공정 상세를 엽니다"><span class="lamp ${lamp}"></span><b>${t.id}</b><span class="st">${t.state}${t.pendingDown ? '*' : ''}</span><span>${fd}${lot}</span><span class="pm" title="PM 카운터">PM ${Math.round(t.wafersPM / t.pmLimit * 100)}%</span><span class="ut">${Math.round(u * 100)}%</span></div>`;
       });
       html += '</div>';
     });
@@ -303,8 +312,8 @@
     const t = L.toolById[r.dataset.t];
     flashTool = t.id;
     if (t.cur) F.select(t.cur.id, true);
-    else { const p = t.ports.find(p => p.lot); if (p) F.select(p.lot.id, true); }
     F.focusTool = t;
+    F.stepDetail.openTool(t);
   });
 
   // ---------- 팹 아웃 ----------

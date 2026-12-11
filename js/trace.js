@@ -44,6 +44,7 @@
     const pts = [...past, ...future];
     const n = Math.max(pts.length, F.ROUTE.length);
     const xOf = i => left + 6 + (i / (n - 1)) * (pw - 12);
+    lastPts = { xOf, past, n: pts.length };
 
     // x 눈금
     ctx.fillStyle = '#8C98A4';
@@ -86,6 +87,25 @@
     ctx.textBaseline = 'alphabetic';
   }
 
+  // 점을 누르면 그 스텝의 공정 상세
+  let lastPts = null;
+  canvas.addEventListener('click', ev => {
+    const lot = F.lotById(F.selected);
+    if (!lot || !lastPts) return;
+    const r = canvas.getBoundingClientRect();
+    const mx = ev.clientX - r.left;
+    const { xOf, past, n } = lastPts;
+    let best = -1, bd = 1e9;
+    for (let i = 0; i < n; i++) { const d = Math.abs(xOf(i) - mx); if (d < bd) { bd = d; best = i; } }
+    if (best < 0 || bd > 8) return;
+    let step;
+    if (best < past.length) {
+      const tr = lot.trace[best];
+      step = (tr.no && F.ROUTE[tr.no - 1]) || lot.route.find(s => s.name === tr.name) || F.ROUTE.find(s => s.group === tr.group);
+    } else step = lot.route[lot.idx + (lot.state === 'PROC' ? 1 : 0) + (best - past.length)];
+    if (step) F.stepDetail.open(step, lot);
+  });
+  canvas.addEventListener('mousemove', ev => { canvas.style.cursor = lastPts ? 'pointer' : 'default'; });
   window.addEventListener('resize', resize);
   F.trace = { resize, draw };
 })(window.FAB);
