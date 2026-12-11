@@ -2,7 +2,8 @@
 (function (F) {
   const S = F.S, L = F.L, G = F.GROUPS, CATS = F.CATS;
   const $ = id => document.getElementById(id);
-  let speed = 2, paused = false, tab = 'lot';
+  let speed = 2, paused = false, page = 'fab';
+  F.page = 'fab';
 
   // ---------- 선택 ----------
   F.selected = null;
@@ -10,7 +11,6 @@
     F.selected = id;
     F.focusTool = null;
     stepsKey = '';
-    if (tab === 'eq' || tab === 'ship') setTab('lot');
     updateLot(true);
     if (follow) F.followLot(true, true);
     else F.renderFab.syncFollowBtn();
@@ -21,20 +21,80 @@
     F.select(l.id);
   }
 
-  // ---------- 탭 ----------
-  function setTab(t) {
-    tab = t;
-    document.querySelectorAll('.tabs button').forEach(b => {
-      b.classList.toggle('on', b.dataset.tab === t);
-      b.setAttribute('aria-selected', b.dataset.tab === t);
-    });
-    ['lot', 'cim', 'ctl', 'log', 'eq', 'ship'].forEach(k => ($('pane-' + k).hidden = k !== t));
-    if (t === 'cim') F.charts.renderCimDetail(true);
-    if (t === 'log') renderLog(true);
-    if (t === 'eq') renderEq();
-    if (t === 'ship') renderShip();
+  // ---------- 메뉴(페이지) ----------
+  // 시뮬레이션은 어느 페이지에서든 계속 돈다. Fab 페이지가 아니면 평면도를 오른쪽 아래 작은 창으로 옮긴다.
+  const PAGES = ['fab', 'lot', 'amhs', 'eq', 'mes', 'ana', 'learn', 'out'];
+  const fromHash = () => { const h = location.hash.slice(1); return PAGES.includes(h) ? h : 'fab'; };
+  const relayout = () => requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+  let savedCam = null, pipMin = localStorage.getItem('fab.pipMin') === '1';
+  function placeFloor(home) {
+    const fl = $('floor');
+    if (home) {
+      if (fl.parentNode !== $('pg-fab')) {
+        $('pg-fab').appendChild(fl);
+        if (savedCam) { F.R.camT.z = savedCam.z; if (!F.R.follow) { F.R.camT.x = savedCam.x; F.R.camT.y = savedCam.y; } savedCam = null; }
+      }
+      $('pip').hidden = true;
+      document.body.classList.remove('pip-on');
+    } else {
+      if (fl.parentNode !== $('pip-slot')) { savedCam = { ...F.R.camT }; $('pip-slot').appendChild(fl); $('tip').hidden = true; }
+      $('pip').hidden = false;
+      document.body.classList.toggle('pip-on', !pipMin);
+    }
   }
-  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  function show(p, force) {
+    if (p === page && !force) return;
+    const prev = page;
+    page = p; F.page = p;
+    PAGES.forEach(k => ($('pg-' + k).hidden = k !== p));
+    document.querySelectorAll('.rail a').forEach(a => {
+      const on = a.dataset.p === p;
+      a.classList.toggle('on', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    placeFloor(p === 'fab');
+    if (prev === 'learn') F.flow.onHide();
+    if (p === 'lot') { stepsKey = ''; updateLot(true); }
+    if (p === 'mes') { F.charts.renderCimDetail(true); renderLog(true); F.charts.drawControl(F.lotById(F.selected)); }
+    if (p === 'eq') renderEq();
+    if (p === 'amhs') F.amhs.render();
+    if (p === 'ana') F.dash.render();
+    if (p === 'out') renderShip();
+    relayout();
+    if (p === 'learn') requestAnimationFrame(() => F.flow.onShow());
+  }
+  function go(p) {
+    if (!PAGES.includes(p)) p = 'fab';
+    if (location.hash !== '#' + p) history.pushState(null, '', location.pathname + location.search + '#' + p);
+    show(p);
+  }
+  F.go = go;
+  document.querySelectorAll('.rail a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); go(a.dataset.p); }));
+  window.addEventListener('popstate', () => show(fromHash()));
+  window.addEventListener('hashchange', () => show(fromHash()));
+  document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
+  // 실시간 미리보기
+  function setPipMin(m) {
+    pipMin = m; localStorage.setItem('fab.pipMin', m ? '1' : '0');
+    $('pip').classList.toggle('min', m);
+    document.body.classList.toggle('pip-on', !m && page !== 'fab');
+    $('pip-min').textContent = m ? '+' : '–';
+    $('pip-min').setAttribute('aria-label', m ? '미리보기 펼치기' : '미리보기 접기');
+    relayout();
+  }
+  setPipMin(pipMin);
+  $('pip-hit').addEventListener('click', () => go('fab'));
+  $('pip-min').addEventListener('click', () => setPipMin(!pipMin));
+  // 알림
+  let toastTimer = 0;
+  F.toast = function (html, acts) {
+    const el = $('toast');
+    acts = (acts || []).filter(Boolean);
+    el.innerHTML = `<span>${html}</span>` + acts.map((a, i) => `<button data-i="${i}">${a[0]}</button>`).join('') + '<button class="x" aria-label="알림 닫기">✕</button>';
+    el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { el.hidden = true; if (b.dataset.i !== undefined) acts[+b.dataset.i][1](); }));
+    el.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.hidden = true), 8000);
+  };
 
   // ---------- 컨트롤 ----------
   function setPaused(p) {
@@ -47,15 +107,17 @@
     document.querySelectorAll('.speed button').forEach(x => x.classList.toggle('on', +x.dataset.speed === v));
     const sel = document.getElementById('speed-sel'); if (sel) sel.value = String(v);
   }
-  F.setPaused = setPaused; F.setSpeed = setSpeed; F.setTab = setTab; F.isPaused = () => paused;
+  F.setPaused = setPaused; F.setSpeed = setSpeed; F.isPaused = () => paused;
   $('steps').addEventListener('click', e => {
     const li = e.target.closest('li'); const l = F.lotById(F.selected);
     if (li && l) F.stepDetail.open(l.route[+li.dataset.i], l);
   });
-  $('btn-stepd').addEventListener('click', () => {
+  const openStepD = () => {
     const l = F.lotById(F.selected); if (!l) return;
     F.stepDetail.open(F.curStep(l) || l.route[l.route.length - 1], l);
-  });
+  };
+  $('btn-stepd').addEventListener('click', openStepD);
+  $('lc-detail').addEventListener('click', openStepD);
   $('lot-sub').addEventListener('click', e => { const r = e.target.closest('.rel'); if (r && F.lotById(r.dataset.l)) F.select(r.dataset.l, true); });
   $('btn-play').addEventListener('click', () => setPaused(!paused));
   document.querySelectorAll('.speed button').forEach(b => b.addEventListener('click', () => setSpeed(+b.dataset.speed)));
@@ -64,13 +126,14 @@
   $('btn-oht').addEventListener('click', () => {
     const v = F.failVehicle();
     if (!v) return;
+    F.followLot(false);
     F.R.camT.x = F.L.pointOn(v.edge, v.pos).x; F.R.camT.y = F.L.pointOn(v.edge, v.pos).y;
     F.R.camT.z = Math.max(F.R.camT.z, F.R.zMax * 0.3);
-    F.followLot(false); setTab('log');
+    if (page === 'amhs') F.amhs.render();
+    F.toast(`<b>${v.id} 고장</b> — 구간 E${v.edge}을 막고 다른 OHT는 돌아갑니다`, [page !== 'amhs' && ['물류에서 보기', () => go('amhs')], page !== 'fab' && ['평면도에서 보기', () => go('fab')]]);
   });
-  $('btn-dash').addEventListener('click', () => F.dash.open());
   $('btn-tour').addEventListener('click', () => F.tour.start());
-  $('btn-flow').addEventListener('click', () => F.flow.open(0));
+  document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => $(b.dataset.act === 'oht' ? 'btn-oht' : 'btn-alarm').click()));
   $('btn-xs3d').addEventListener('click', () => {
     const l = F.lotById(F.selected);
     const i = l ? Math.min(F.ROUTE.length - 1, l.xsNo) : 0;
@@ -79,9 +142,11 @@
   $('btn-alarm').addEventListener('click', () => {
     const t = F.forceDown();
     if (!t) return;
-    if (t.cur) F.select(t.cur.id, true);
+    if (t.cur) F.select(t.cur.id, page === 'fab');
     F.focusTool = t;
-    setTab(t.cur ? 'ctl' : 'log');
+    flashTool = t.id;
+    if (page === 'eq') renderEq();
+    F.toast(`<b>${t.id} 센서 이상</b> — FDC가 트레이스를 감시합니다. 한계를 넘으면 Interlock으로 멈춥니다`, [page !== 'mes' && ['FDC 차트 보기', () => go('mes')], page !== 'eq' && ['장비에서 보기', () => go('eq')]]);
   });
   const v3 = () => F.view3d && F.view3d.active;
   $('z-in').addEventListener('click', () => (v3() ? F.view3d.zoom(1.5) : F.zoom.in()));
@@ -96,7 +161,7 @@
   $('btn-hot').addEventListener('click', () => {
     const l = F.lotById(F.selected); if (!l || l.state === 'SHIP') return;
     l.prio = l.prio === 'hot' ? 'normal' : 'hot';
-    F.log('MES', `${l.id} 우선순위 변경 → ${l.prio === 'hot' ? '핫랏 (디스패치·반송 우선)' : '일반'}`, l, 'warn');
+    F.log('MES', `${l.id} 우선순위 변경 → ${l.prio === 'hot' ? 'Hot Lot (Dispatch·반송 우선)' : '일반'}`, l, 'warn');
     if (l.job && l.job.state === 'queued') l.job.prio = l.prio === 'hot' ? 90 : 50;
     updateLot(true);
   });
@@ -113,24 +178,29 @@
   }
   $('btn-prev').addEventListener('click', () => cycleLot(-1));
   $('btn-next').addEventListener('click', () => cycleLot(1));
+  $('lc-prev').addEventListener('click', () => cycleLot(-1));
+  $('lc-next').addEventListener('click', () => cycleLot(1));
   document.addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT' || document.querySelector('dialog[open]')) return;
+    if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key >= '1' && e.key <= '8') { go(PAGES[+e.key - 1]); return; }
+    if (page === 'learn') return; // 공정 흐름이 ←/→/스페이스를 쓴다
     if (e.key === ' ') { e.preventDefault(); $('btn-play').click(); }
     if (e.key === ']') cycleLot(1);
     if (e.key === '[') cycleLot(-1);
+    if (page !== 'fab') return;
     if (e.key === '+' || e.key === '=') F.zoom.in();
     if (e.key === '-') F.zoom.out();
     if (e.key === '0') F.zoom.fit();
     if (e.key === 'f' || e.key === 'F') F.zoom.follow();
   });
 
-  // ---------- 랏 패널 ----------
+  // ---------- Lot 패널 ----------
   const STATE_TEXT = {
-    WAIT: l => `<b>스토커 대기</b> ${l.loc && l.loc.stk ? l.loc.stk.id : ''} — 다음 스텝 장비의 포트가 비기를 기다리는 중`,
+    WAIT: l => `<b>Stocker 대기</b> ${l.loc && l.loc.stk ? l.loc.stk.id : ''} — 다음 Step 장비의 Port가 비기를 기다리는 중`,
     MOVE: l => {
       const j = l.job;
       if (!j) return '<b>반송 대기</b>';
-      const dest = j.to.kind === 'tool' ? `${j.to.owner.id} 로드포트` : j.to.owner.id;
+      const dest = j.to.kind === 'tool' ? `${j.to.owner.id} Load Port` : j.to.owner.id;
       if (j.state === 'queued') return `<b>반송 명령 대기</b> ${j.id} — 빈 OHT 배정을 기다리는 중 → ${dest}`;
       if (j.state === 'assigned') return `<b>OHT ${j.veh.id} 픽업하러 오는 중</b> — ${j.from.id}에서 집어 ${dest}로`;
       if (j.state === 'pickup') return `<b>${j.veh.id} 호이스트로 집는 중</b> — E84 언로드 핸드오프`;
@@ -138,15 +208,15 @@
       return `<b>OHT ${j.veh ? j.veh.id : ''} 운반 중</b> → ${dest}${j.why ? ' (' + j.why + ')' : ''}`;
     },
     VERIFY: l => `<b>캐리어 확인</b> ${l.loc.port.owner.id} — ID 판독·슬롯맵 확인 (E87)`,
-    QUEUE: l => `<b>로드포트 대기</b> ${l.loc.port.owner.id} — 앞 랏 처리가 끝나기를 기다리는 중`,
-    PROC: l => `<b>처리 중</b> ${l.tool ? l.tool.id : ''} — ${l.tool && l.tool.phase === 'run' ? Math.round(l.tool.progress * 100) + '%, 웨이퍼 ' + Math.min(l.wafers, Math.floor(l.tool.progress * l.wafers) + 1) + '/' + l.wafers : 'TrackIn·레시피 다운로드'}`,
+    QUEUE: l => `<b>Load Port 대기</b> ${l.loc.port.owner.id} — 앞 Lot 처리가 끝나기를 기다리는 중`,
+    PROC: l => `<b>처리 중</b> ${l.tool ? l.tool.id : ''} — ${l.tool && l.tool.phase === 'run' ? Math.round(l.tool.progress * 100) + '%, Wafer ' + Math.min(l.wafers, Math.floor(l.tool.progress * l.wafers) + 1) + '/' + l.wafers : 'TrackIn·Recipe 다운로드'}`,
     DONEP: l => `<b>처리 완료</b> — 반송 대기`,
-    BATCH: l => `<b>배치 대기</b> ${l.loc.tool.id} 내부 버퍼 — 같은 스텝 랏을 모으는 중 (${l.loc.tool.buffer.length}/${F.CFG.batchMax}랏, 최대 ${F.CFG.batchMaxWait}s)`,
-    UNLOAD: l => `<b>배치 처리 완료</b> ${l.loc.tool.id} — 빈 로드포트로 언로드 대기`,
-    HOLD: l => `<b>홀드</b> — ${l.hold ? l.hold.reason : ''}`,
-    SHIP: l => `<b>팹 아웃 완료</b> — 후공정(EDS·패키징)으로 출하`
+    BATCH: l => `<b>Batch 대기</b> ${l.loc.tool.id} 내부 버퍼 — 같은 Step Lot을 모으는 중 (${l.loc.tool.buffer.length}/${F.CFG.batchMax} Lot, 최대 ${F.CFG.batchMaxWait}s)`,
+    UNLOAD: l => `<b>Batch 처리 완료</b> ${l.loc.tool.id} — 빈 Load Port로 언로드 대기`,
+    HOLD: l => `<b>Hold</b> — ${l.hold ? l.hold.reason : ''}`,
+    SHIP: l => `<b>Fab Out 완료</b> — 후공정(EDS·패키징)으로 출하`
   };
-  const STATE_SHORT = { WAIT: '대기', MOVE: '반송', VERIFY: '확인', QUEUE: '포트 대기', PROC: '처리 중', DONEP: '완료', HOLD: '홀드', SHIP: '출하' };
+  const STATE_SHORT = { WAIT: '대기', MOVE: '반송', VERIFY: '확인', QUEUE: 'Port 대기', PROC: '처리 중', DONEP: '완료', HOLD: 'Hold', SHIP: '출하' };
 
   function fmtT(t) {
     t = Math.max(0, t);
@@ -159,22 +229,26 @@
     const l = F.lotById(F.selected);
     if (!l) return;
     const st = F.curStep(l);
-    $('lot-id').innerHTML = `${l.id}${l.prio === 'hot' ? '<span class="badge hot">핫랏</span>' : ''}${l.hold ? '<span class="badge hold">홀드</span>' : ''}`;
-    const rel = l.parent ? ` · 모 랏 <span class="rel" data-l="${l.parent}">${l.parent}</span>` : l.children && l.children.length ? ` · 자 랏 ${l.children.map(c => `<span class="rel" data-l="${c}">${c}</span>`).join(' ')}` : '';
-    const subHtml = `${l.monitor ? 'PM 인증 모니터 랏' : l.product} · ${l.carrier} · 웨이퍼 ${l.wafers}장${rel}`;
+    $('lot-id').innerHTML = `${l.id}${l.prio === 'hot' ? '<span class="badge hot">Hot Lot</span>' : ''}${l.hold ? '<span class="badge hold">Hold</span>' : ''}`;
+    const rel = l.parent ? ` · Mother Lot <span class="rel" data-l="${l.parent}">${l.parent}</span>` : l.children && l.children.length ? ` · Child Lot ${l.children.map(c => `<span class="rel" data-l="${c}">${c}</span>`).join(' ')}` : '';
+    const subHtml = `${l.monitor ? 'PM 인증 모니터 Lot' : l.product} · ${l.carrier} · Wafer ${l.wafers}장${rel}`;
     if ($('lot-sub').dataset.h !== subHtml) { $('lot-sub').innerHTML = subHtml; $('lot-sub').dataset.h = subHtml; }
-    $('lot-state').innerHTML = (STATE_TEXT[l.state] || (() => l.state))(l);
+    const stHtml = (STATE_TEXT[l.state] || (() => l.state))(l);
+    $('lot-state').innerHTML = stHtml;
+    $('lc-id').innerHTML = `${l.id}${l.prio === 'hot' ? '<span class="badge hot">Hot Lot</span>' : ''}${l.hold ? '<span class="badge hold">Hold</span>' : ''}`;
+    $('lc-step').textContent = st ? `${l.idx + 1}/${l.route.length} · ${st.name}` : '모든 Step 완료';
+    $('lc-state').innerHTML = stHtml;
     $('btn-hot').classList.toggle('active', l.prio === 'hot');
-    $('btn-hot').textContent = l.prio === 'hot' ? '핫랏 해제' : '핫랏 지정';
+    $('btn-hot').textContent = l.prio === 'hot' ? 'Hot Lot 해제' : 'Hot Lot 지정';
     $('btn-hold').classList.toggle('active', !!l.hold);
-    $('btn-hold').textContent = l.hold ? '홀드 해제' : '홀드';
+    $('btn-hold').textContent = l.hold ? 'Hold 해제' : 'Hold';
     const photoDone = l.trace.filter(t => t.group === 'PHO').length;
     const photoTotal = l.route.filter(s => s.group === 'PHO').length;
     const facts = [
-      ['스텝', st ? `${l.idx + 1} / ${l.route.length}` : '완료'],
+      ['Step', st ? `${l.idx + 1} / ${l.route.length}` : '완료'],
       ['8대 분류', st ? CATS[st.cat].name : '—'],
-      ['포토 방문', `${photoDone} / ${photoTotal}`],
-      ['팹 체류', fmtT((l.endT || S.t) - l.startT)]
+      ['Photo 방문', `${photoDone} / ${photoTotal}`],
+      ['Fab 체류', fmtT((l.endT || S.t) - l.startT)]
     ];
     $('lot-facts').innerHTML = facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
 
@@ -188,7 +262,7 @@
       qb.querySelector('em').textContent = `Q-time: ${st.name}까지 ${Math.max(0, st.qLimit - used).toFixed(0)}초 남음 (한계 ${st.qLimit}초)`;
     } else qb.hidden = true;
 
-    // 스텝 리스트
+    // Step 리스트
     const key = l.id + ':' + l.route.length + ':' + l.idx + ':' + l.state;
     if (force || key !== stepsKey) {
       stepsKey = key;
@@ -199,12 +273,12 @@
       }).join('');
       const cur = ol.children[Math.min(l.idx, l.route.length - 1)];
       if (cur) ol.scrollTop = Math.max(0, cur.offsetTop - ol.offsetTop - 80);
-      $('steps-cap').textContent = `${l.route.length}스텝${l.route.length > F.ROUTE.length ? ` (리워크로 ${l.route.length - F.ROUTE.length}스텝 추가)` : ''} · 실제 소요 ${st ? st.real : '—'}`;
+      $('steps-cap').textContent = `${l.route.length} Step${l.route.length > F.ROUTE.length ? ` (Rework로 ${l.route.length - F.ROUTE.length} Step 추가)` : ''} · 실제 소요 ${st ? st.real : '—'}`;
     }
     if (st) {
-      $('xs-cap').textContent = `${l.xsNo}번 스텝까지 완료 · ${l.state === 'PROC' ? '처리 중: ' : '다음: '}${st.name} — ${st.detail || CATS[st.cat].name}`;
-    } else $('xs-cap').textContent = '모든 스텝 완료 — 보호막과 패드 오픈까지 끝난 단면';
-    $('trace-cap').textContent = `${l.id}: 지금까지 장비 ${l.trace.length}회 방문 · 점 색 = 장비 그룹, 주황 = 리워크·재세정`;
+      $('xs-cap').textContent = `${l.xsNo}번 Step까지 완료 · ${l.state === 'PROC' ? '처리 중: ' : '다음: '}${st.name} — ${st.detail || CATS[st.cat].name}`;
+    } else $('xs-cap').textContent = '모든 Step 완료 — 보호막과 패드 오픈까지 끝난 단면';
+    $('trace-cap').textContent = `${l.id}: 지금까지 장비 ${l.trace.length}회 방문 · 점 색 = 장비 그룹, 주황 = Rework·Re-clean`;
   }
 
   // ---------- E84 타이밍 ----------
@@ -262,14 +336,16 @@
       ectx.beginPath(); ectx.moveTo(x, 2); ectx.lineTo(x, H - 2); ectx.stroke();
       const live = l && l.job && l.job.veh && l.job.veh.hoist;
       cap.textContent = `${live ? '진행 중' : '마지막'}: ${hand.veh} ${hand.kind === 'load' ? '로드' : '언로드'} @ ${hand.port} · 검정=OHT, 보라=장비`;
-    } else cap.textContent = '이 랏이 OHT와 로드포트 사이를 오갈 때 신호가 켜집니다';
+    } else cap.textContent = '이 Lot이 OHT와 Load Port 사이를 오갈 때 신호가 켜집니다';
   }
 
   // ---------- 로그 ----------
+  const SRC_LABEL = { MES: '생산실행', 'MES→MCS': '생산실행→MCS' };
+  const srcName = s => SRC_LABEL[s] || s;
   const SRCS = ['MES', 'RTD', 'RMS', 'EAP', 'FDC', 'SPC', 'R2R', 'VM', 'APC', 'PMS', 'YMS', 'ENG', 'MES→MCS', 'MCS', 'MCS→OCS', 'OHT'];
   const SRC_COL = { MES: '#1E2A36', RTD: '#1F4FD8', RMS: '#9A6A2A', EAP: '#6B4FA0', FDC: '#C0392B', SPC: '#D62839', R2R: '#1E7F86', VM: '#2F7FC1', APC: '#3F7D3A', PMS: '#B4583E', YMS: '#B23A6E', ENG: '#E26A1B', 'MES→MCS': '#56606B', 'MCS→OCS': '#56606B', MCS: '#56606B', OHT: '#5D6A77' };
   const srcOff = new Set();
-  $('log-srcs').innerHTML = SRCS.map(s => `<button data-s="${s}" style="color:${SRC_COL[s]}">${s}</button>`).join('');
+  $('log-srcs').innerHTML = SRCS.map(s => `<button data-s="${s}" style="color:${SRC_COL[s]}">${srcName(s)}</button>`).join('');
   $('log-srcs').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const s = b.dataset.s;
@@ -278,7 +354,7 @@
     renderLog(true);
   });
   $('log-only').addEventListener('change', () => renderLog(true));
-  $('log').addEventListener('click', e => { const a = e.target.closest('.lot'); if (a) F.select(a.textContent, true); });
+  $('log').addEventListener('click', e => { const a = e.target.closest('.lot'); if (a && F.lotById(a.textContent)) { F.select(a.textContent, true); go('lot'); } });
   let logLen = 0, logSel = null;
   function renderLog(force) {
     if (!force && S.log.length === logLen && logSel === F.selected) return;
@@ -291,25 +367,26 @@
       if (only && e.lot !== F.selected) continue;
       items.push(e);
     }
-    $('log').innerHTML = items.map(e => `<li class="${e.lvl}"><span class="t">${fmtT(e.t)}</span><span class="s" style="color:${SRC_COL[e.src] || '#333'}">${e.src}</span><span class="m">${e.lot ? `<span class="lot">${e.lot}</span> ` : ''}${esc(e.text)}</span></li>`).join('');
+    $('log').innerHTML = items.map(e => `<li class="${e.lvl}"><span class="t">${fmtT(e.t)}</span><span class="s" style="color:${SRC_COL[e.src] || '#333'}">${srcName(e.src)}</span><span class="m">${e.lot ? `<span class="lot">${e.lot}</span> ` : ''}${esc(e.text)}</span></li>`).join('');
   }
   const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
   // ---------- 장비 ----------
   let flashTool = null;
-  F.showTool = function (t) { flashTool = t.id; F.focusTool = t; if (!t.cur && tab !== 'ctl') setTab('eq'); };
+  F.showTool = function (t) { flashTool = t.id; F.focusTool = t; };
+  const E10 = [['PRD', 'prd', '생산'], ['SBY', 'sby', '대기'], ['ENG', 'eng', '인증'], ['SDT', 'sdt', 'PM'], ['UDT', 'udt', '고장']];
   function renderEq() {
-    const busy = S.vehicles.filter(v => v.state !== 'idle').length;
     const waiting = {};
     S.lots.forEach(l => { if (l.state === 'WAIT' && l.loc && l.loc.type === 'stk') { const s = F.curStep(l); if (s) waiting[s.group] = (waiting[s.group] || 0) + 1; } });
-    const queued = S.jobs.filter(j => j.state === 'queued').length;
-    let html = `<div class="eq-oht">OHT ${S.vehicles.length}대 중 ${busy}대 작업 중 · 배정 대기 반송 명령 ${queued}건 · 합류 잠금 ${L.nodes.filter(n => n.lock).length}곳</div>`;
+    $('eq-sum').innerHTML = E10.map(([k, c, n]) => `<span><i class="lamp ${c}"></i>${n} ${k}<b>${L.tools.filter(t => t.state === k).length}</b></span>`).join('');
+    F.dash.renderEquip();
+    let html = '';
     Object.keys(G).forEach(g => {
       const tools = L.toolsByGroup[g];
-      html += `<div class="eq-group"><h4>${G[g].name}<span>${G[g].desc} · 스토커 대기 ${waiting[g] || 0}랏</span></h4>`;
+      html += `<div class="eq-group"><h4>${G[g].name}<span>${G[g].desc} · Stocker 대기 ${waiting[g] || 0} Lot</span></h4>`;
       tools.forEach(t => {
         const u = t.prdTime / Math.max(1, t.upTime);
-        const lamp = { PRD: 'prd', SBY: 'sby', SDT: 'sdt', UDT: 'udt' }[t.state];
+        const lamp = { PRD: 'prd', SBY: 'sby', ENG: 'eng', SDT: 'sdt', UDT: 'udt' }[t.state];
         const lot = t.cur ? t.cur.id : t.ports.map(p => p.lot ? p.lot.id : '').filter(Boolean).join(' ') || '—';
         const fd = t.fdc.warned ? '<span class="fdcw" title="FDC 경고">!</span> ' : '';
         html += `<div class="eq-row ${flashTool === t.id ? 'flash' : ''}" data-t="${t.id}" title="누르면 이 장비의 공정 상세를 엽니다"><span class="lamp ${lamp}"></span><b>${t.id}</b><span class="st">${t.state}${t.pendingDown ? '*' : ''}</span><span>${fd}${lot}</span><span class="pm" title="PM 카운터">PM ${Math.round(t.wafersPM / t.pmLimit * 100)}%</span><span class="ut">${Math.round(u * 100)}%</span></div>`;
@@ -327,19 +404,29 @@
     F.stepDetail.openTool(t);
   });
 
-  // ---------- 팹 아웃 ----------
+  // ---------- Fab Out ----------
   let shipLen = -1;
   function renderShip() {
     shipLen = S.done.length;
-    $('ship-count').textContent = S.done.length;
-    $('ship').innerHTML = S.done.length ? [...S.done].reverse().map(l => `<li><b>${l.id}</b><button class="mini" data-l="${l.id}">후공정 보기</button><span>${l.product} · 웨이퍼 ${l.wafers}장 · 방문 ${l.trace.length}회 · 리워크 ${l.reworks}회</span></li>`).join('')
-      : '<li><span>아직 팹 아웃된 랏이 없습니다. 마지막 스텝 근처의 랏이 곧 나옵니다.</span></li>';
+    const n = S.done.length;
+    $('ship-count').textContent = n; $('ship-count').classList.toggle('zero', !n);
+    const ys = S.done.filter(l => l.predYield).map(l => l.predYield);
+    const ct = S.done.map(l => (l.endT || S.t) - l.startT);
+    const avg = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+    $('out-kpi').innerHTML = [
+      ['Fab Out', n + ' Lot', `Wafer ${S.done.reduce((a, l) => a + l.wafers, 0)}장`],
+      ['예측 Yield', ys.length ? (avg(ys) * 100).toFixed(1) + '%' : '—', 'YMS: WAT·Metrology·Defect 이력 기반'],
+      ['평균 Fab 체류', n ? fmtT(avg(ct)) : '—', '투입 → Fab Out (시뮬 시간)'],
+      ['평균 Rework', n ? avg(S.done.map(l => l.reworks)).toFixed(1) + '회' : '—', `장비 방문 평균 ${n ? Math.round(avg(S.done.map(l => l.trace.length))) : '—'}회`]
+    ].map(([a, b, c]) => `<div><dt>${a}</dt><dd>${b}</dd><small>${c}</small></div>`).join('');
+    $('ship').innerHTML = n ? [...S.done].reverse().map(l => `<li data-l="${l.id}"><div class="sh-top"><b>${l.id}</b><span class="sh-y">${l.predYield ? (l.predYield * 100).toFixed(1) + '%' : ''}</span></div><span class="hint">${l.product} · ${l.carrier} · Wafer ${l.wafers}장</span><dl><div><dt>Fab 체류</dt><dd>${fmtT((l.endT || S.t) - l.startT)}</dd></div><div><dt>장비 방문</dt><dd>${l.trace.length}회</dd></div><div><dt>Rework</dt><dd>${l.reworks}회</dd></div></dl><button class="mini">EDS → 패키징 → 칩 보기</button></li>`).join('')
+      : '<li class="empty"><span class="hint">아직 Fab Out된 Lot이 없습니다. 마지막 Step 근처의 Lot이 곧 나옵니다. 위쪽 64× 속도로 빨리 감을 수 있습니다.</span></li>';
   }
-  $('ship').addEventListener('click', e => { const b = e.target.closest('button'); if (b) F.backend.open(F.lotById(b.dataset.l)); });
+  $('ship').addEventListener('click', e => { const li = e.target.closest('li[data-l]'); if (li) F.backend.open(S.done.find(l => l.id === li.dataset.l)); });
   F.on((type, data) => {
     if (type === 'fabout') {
-      $('ship-count').textContent = S.done.length;
-      if (tab === 'ship') renderShip();
+      $('ship-count').textContent = S.done.length; $('ship-count').classList.remove('zero');
+      if (page === 'out') renderShip();
       if (data.id === F.selected) updateLot(true);
     }
   });
@@ -366,28 +453,28 @@
     last = now;
     if (!paused && !document.querySelector('dialog[open]:not(.live)')) F.step(dt * speed);
     if (F.selected && !F.lotById(F.selected) && S.mergedTo && S.mergedTo[F.selected]) F.select(S.mergedTo[F.selected], F.R.follow);
-    if (F.view3d && F.view3d.active) F.view3d.render(now); else F.renderFab.draw(now);
+    const floorOn = page === 'fab' || !pipMin;
+    if (floorOn) { if (F.view3d && F.view3d.active) F.view3d.render(now); else F.renderFab.draw(now); }
     const lot = F.lotById(F.selected);
-    F.xs.draw(lot, now);
-    F.trace.draw(lot, now);
-    drawE84(now);
-    if (tab === 'cim') F.charts.drawCim(now);
+    if (page === 'lot') { F.xs.draw(lot, now); F.trace.draw(lot, now); drawE84(now); }
+    if (page === 'mes') F.charts.drawCim(now);
     acc += dt;
     if (acc > 0.25) {
       acc = 0;
       updateKpis();
       updateLot(false);
-      if (tab === 'log') renderLog(false);
-      if (tab === 'cim') F.charts.renderCimDetail(false);
-      if (tab === 'ctl') F.charts.drawControl(lot);
-      if (document.getElementById('dlg-dash').open) F.dash.render();
-      if (tab === 'eq') renderEq();
-      if (tab === 'ship' && shipLen !== S.done.length) renderShip();
+      $('pip-t').textContent = fmtT(S.t);
+      if (page === 'mes') { renderLog(false); F.charts.renderCimDetail(false); F.charts.drawControl(lot); }
+      if (page === 'ana') F.dash.render();
+      if (page === 'eq') renderEq();
+      if (page === 'amhs') F.amhs.render();
+      if (page === 'out' && shipLen !== S.done.length) renderShip();
     }
     requestAnimationFrame(frame);
   }
 
   function start() {
+    show(fromHash(), true);
     resizeAll();
     pickDefault();
     renderShip();
@@ -408,10 +495,11 @@
     else if (v === '3d') { await F.view3d.enable(); F.view3d.fit(); }
     else if (v === '3dtool') { const t = until(q.get('g') || 'ETC'); await F.view3d.enable(); F.view3d.lookAt(t.x + t.w / 2, t.y + t.h / 2, +(q.get('d') || 170), 6); }
     else if (v === 'flow') { F.flow.open(+(q.get('i') || 60), { mode: q.get('m') || '2d', play: false }); }
-    else if (v === 'dash') { F.dash.open(); if (q.get('tab')) document.querySelector(`.dtabs button[data-d="${q.get('tab')}"]`).click(); }
+    else if (v === 'dash' || v === 'ana') { go('ana'); if (q.get('tab')) document.querySelector(`#pg-ana .dtabs button[data-d="${q.get('tab')}"]`).click(); }
     else if (v === 'detail') { const st = F.ROUTE[F.STEP_NO[q.get('k') || 'g_ph'] - 1]; F.stepDetail.open(st); }
-    else if (v === 'ctl') { setTab('ctl'); }
-    else if (v === 'cim') { setTab('cim'); }
+    else if (v === 'ctl' || v === 'cim') go('mes');
+    else if (v === 'ship') go('out');
+    else if (PAGES.includes(v)) go(v);
     if (q.get('pause')) setPaused(true);
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(start); else start();

@@ -3,7 +3,6 @@
   const S = F.S, L = F.L, G = F.GROUPS;
   const $ = id => document.getElementById(id);
   const FONT = '"IBM Plex Sans KR", "Malgun Gothic", sans-serif';
-  const dlg = $('dlg-dash');
   let tab = 'kpi';
 
   function fit(c, h) {
@@ -17,13 +16,12 @@
   const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const pct = v => (v === null || v === undefined || isNaN(v)) ? '—' : Math.round(v * 100) + '%';
 
-  document.querySelectorAll('.dtabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#pg-ana .dtabs button').forEach(b => b.addEventListener('click', () => {
     tab = b.dataset.d;
-    document.querySelectorAll('.dtabs button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('#pg-ana .dtabs button').forEach(x => x.classList.toggle('on', x === b));
     ['kpi', 'sched', 'exp'].forEach(k => ($('d-' + k).hidden = k !== tab));
     render();
   }));
-  $('dash-close').addEventListener('click', () => dlg.close());
 
   // ---------- 현황 ----------
   const GROUP_ORDER = ['DIF', 'CLN', 'PHO', 'EUV', 'ETC', 'IMP', 'SRT', 'CVD', 'MET', 'CMP', 'MEA'];
@@ -46,27 +44,27 @@
   function renderKpi() {
     const k = F.kpis();
     const tput = S.t > 60 ? S.moves / S.t : 0; // 무브/초
-    const ctStep = tput > 0 ? k.wip / tput : 0; // 리틀의 법칙: 스텝당 사이클 타임
+    const ctStep = tput > 0 ? k.wip / tput : 0; // 리틀의 법칙: Step당 사이클 타임
     const raw = F.ROUTE.reduce((a, s) => a + G[s.group].time * F.CFG.procScale, 0) / F.ROUTE.length;
     const xf = raw > 0 && ctStep > 0 ? ctStep / raw : null;
     const gs = groupStats();
     const allPRD = GROUP_ORDER.reduce((a, g) => a + gs[g].st.PRD, 0), allTot = GROUP_ORDER.reduce((a, g) => a + gs[g].tot, 0);
     const cards = [
-      ['WIP', k.wip + '랏', '팹 안에 있는 랏 (모니터 제외)'],
-      ['처리량', (tput * 1000).toFixed(0) + ' 무브', '시뮬 1000초당 스텝 완료'],
-      ['스텝당 사이클', ctStep ? ctStep.toFixed(0) + '초' : '—', 'WIP ÷ 처리량 (리틀의 법칙)'],
+      ['WIP', k.wip + ' Lot', 'Fab 안에 있는 Lot (모니터 제외)'],
+      ['처리량', (tput * 1000).toFixed(0) + ' 무브', '시뮬 1000초당 Step 완료'],
+      ['Step당 사이클', ctStep ? ctStep.toFixed(0) + '초' : '—', 'WIP ÷ 처리량 (리틀의 법칙)'],
       ['X-factor', xf ? xf.toFixed(1) : '—', '사이클 ÷ 순수 처리 시간'],
-      ['예상 TAT', ctStep ? fmtT(ctStep * F.ROUTE.length) : '—', `${F.ROUTE.length}스텝 기준`],
+      ['예상 TAT', ctStep ? fmtT(ctStep * F.ROUTE.length) : '—', `${F.ROUTE.length} Step 기준`],
       ['장비 가동', pct(allPRD / allTot), 'E10 PRD 비율'],
       ['OHT 가동', pct(k.ohtUtil), '작업 중 시간 비율'],
-      ['팹 아웃', k.out + '랏', k.yield ? `예측 수율 평균 ${(k.yield * 100).toFixed(1)}%` : '']
+      ['Fab Out', k.out + ' Lot', k.yield ? `예측 Yield 평균 ${(k.yield * 100).toFixed(1)}%` : '']
     ];
     $('d-cards').innerHTML = cards.map(([a, b, c]) => `<div><dt>${a}</dt><dd>${b}</dd><small>${c}</small></div>`).join('');
     drawWip(); drawOee(gs); drawE10(gs); drawTrend();
     const st = S.stats;
-    const ev = [['SPC 이탈', st.ooc], ['리워크 판정', st.reworks], ['랏 분할 / 병합', `${st.splits} / ${st.merges}`], ['스크랩 웨이퍼', st.scrapped], ['Q-time 위반', st.qviol],
-      ['FDC 인터락', st.fdcAlarms], ['OHT 고장', st.ohtFails], ['레티클 셋업', st.setups], ['PM 인증 (실패)', `${st.quals} (${st.qualFails})`], ['계측 생략(샘플링)', st.skipped], ['빈 FOUP 부족', st.noFoup], ['빈 FOUP 보유', S.empties.length],
-      ['배치 (평균 랏)', `${st.batches} (${st.batches ? (st.batchLots / st.batches).toFixed(2) : '—'})`], ['레티클 반송', st.retMoves], ['레티클 대기', st.retWaits], ['스캐너 지정 디스패치', st.dedicated]];
+    const ev = [['SPC 이탈', st.ooc], ['Rework 판정', st.reworks], ['Lot Split / Merge', `${st.splits} / ${st.merges}`], ['Scrap Wafer', st.scrapped], ['Q-time 위반', st.qviol],
+      ['FDC Interlock', st.fdcAlarms], ['OHT 고장', st.ohtFails], ['Reticle Setup', st.setups], ['PM 인증 (실패)', `${st.quals} (${st.qualFails})`], ['Metrology 생략(샘플링)', st.skipped], ['빈 FOUP 부족', st.noFoup], ['빈 FOUP 보유', S.empties.length],
+      ['Batch (평균 Lot)', `${st.batches} (${st.batches ? (st.batchLots / st.batches).toFixed(2) : '—'})`], ['Reticle 반송', st.retMoves], ['Reticle 대기', st.retWaits], ['Scanner 지정 Dispatch', st.dedicated]];
     $('d-events').innerHTML = ev.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
   }
   function drawWip() {
@@ -91,10 +89,10 @@
       if (hold[i]) { c.fillStyle = '#E26A1B'; c.fillRect(x + 0.5, 6 + ph - h, bw - 1, 3); }
     });
     // 구간 표시
-    const seg = [['핀', 'clean0'], ['STI', 'liner'], ['웰', 'nw_ph'], ['더미 게이트', 'pg_clean'], ['S/D 에피', 'nsd_ph'], ['RMG', 'dp_rm'], ['컨택', 'ild1'], ['M1', 'imd1'], ['M2', 'imd2'], ['M3', 'imd3']];
+    const seg = [['Fin', 'clean0'], ['STI', 'liner'], ['Well', 'nw_ph'], ['Dummy Gate', 'pg_clean'], ['S/D Epi', 'nsd_ph'], ['RMG', 'dp_rm'], ['Contact', 'ild1'], ['M1', 'imd1'], ['M2', 'imd2'], ['M3', 'imd3']];
     c.fillStyle = '#5D6A77'; c.font = `500 10.5px ${FONT}`;
     seg.forEach(([name, key]) => { const i = F.STEP_NO[key] - 1; const x = left + i * bw; c.fillRect(x, H - 26, 1, 8); c.fillText(name, x + 3, H - 17); });
-    c.fillStyle = '#8C98A4'; c.fillText('스텝 →  (막대 색 = 다음 장비 그룹, 위 주황 = 홀드 포함)', left, H - 3);
+    c.fillStyle = '#8C98A4'; c.fillText('Step →  (막대 색 = 다음 장비 그룹, 위 주황 = Hold 포함)', left, H - 3);
   }
   function drawOee(gs) {
     const { x: c, W, H } = fit($('d-oee'));
@@ -110,7 +108,7 @@
       c.fillStyle = '#1E2A36';
       c.fillText(`${pct(oee)}  A ${pct(s.A)} · P ${pct(s.P)} · Q ${pct(s.Q)}`, left + bw + 6, y + rowH / 2 + 3);
     });
-    c.fillStyle = '#8C98A4'; c.fillText('OEE = 가동(PRD 비율) × 성능(이상 처리시간/실제) × 품질(양품 웨이퍼 비율)', left, H - 4);
+    c.fillStyle = '#8C98A4'; c.fillText('OEE = 가동(PRD 비율) × 성능(이상 처리시간/실제) × 품질(양품 Wafer 비율)', left, H - 4);
   }
   const E10C = { PRD: '#2EA05A', SBY: '#E3AE00', ENG: '#8E59C9', SDT: '#2F6FE0', UDT: '#E03131' };
   function drawE10(gs) {
@@ -131,7 +129,7 @@
     const s = S.series;
     if (s.length < 2) { c.fillStyle = '#8C98A4'; c.font = `500 12px ${FONT}`; c.fillText('15초마다 기록합니다. 잠시 뒤에 추세가 나타납니다.', 10, 20); return; }
     const panels = [
-      ['WIP (랏)', p => p.wip, '#1E2A36'],
+      ['WIP (Lot)', p => p.wip, '#1E2A36'],
       ['처리량 (15초당 무브)', (p, i) => i ? p.moves - s[i - 1].moves : 0, '#1F4FD8'],
       ['OHT 작업 비율', p => p.oht, '#1E7F86'],
       ['장비 PRD 비율', p => p.prd, '#2EA05A']
@@ -151,23 +149,28 @@
   // ---------- 병목 스케줄러 ----------
   function renderSched() {
     const info = S.sched.info;
-    const line = g => { const i = info[g]; if (!i) return ''; return `<div class="sinfo ${i.feed ? 'feed' : ''}"><b>${G[g].name}</b> 대기 ${i.queue} · 반송 중 ${i.inbound} · 1스텝 뒤 도착 예정 ${i.upcoming} · 목표 버퍼 ${i.target}랏 → ${i.feed ? '<em>병목 공급 모드: 상류 장비가 이 그룹으로 갈 랏을 먼저 처리</em>' : '버퍼 충분'}</div>`; };
+    const line = g => { const i = info[g]; if (!i) return ''; return `<div class="sinfo ${i.feed ? 'feed' : ''}"><b>${G[g].name}</b> 대기 ${i.queue} · 반송 중 ${i.inbound} · 1 Step 뒤 도착 예정 ${i.upcoming} · 목표 버퍼 ${i.target} Lot → ${i.feed ? '<em>병목 공급 모드: 상류 장비가 이 그룹으로 갈 Lot을 먼저 처리</em>' : '버퍼 충분'}</div>`; };
     $('d-schedinfo').innerHTML = line('EUV') + line('PHO') +
-      `<div class="sinfo">레티클 셋업 ${S.stats.setups}회 · 장비별 굶은 시간: ${[...(L.toolsByGroup.EUV || []), ...(L.toolsByGroup.PHO || [])].map(t => `${t.id} ${Math.round(t.starve || 0)}s`).join(', ')}</div>`;
+      `<div class="sinfo">Reticle Setup ${S.stats.setups}회 · 장비별 굶은 시간: ${[...(L.toolsByGroup.EUV || []), ...(L.toolsByGroup.PHO || [])].map(t => `${t.id} ${Math.round(t.starve || 0)}s`).join(', ')}</div>`;
     $('flag-lookahead2').checked = F.FLAGS.lookahead;
-    // 배치 퍼니스
+    drawGantt();
+  }
+  // Batch Furnace와 Reticle 위치 (장비 페이지)
+  function renderEquip() {
     const furn = (L.toolsByGroup.DIF || []).filter(t => t.batchCap);
-    $('d-batch').innerHTML = furn.map(t => `<div class="bt"><b>${t.id}</b> <span class="st">${t.state}</span> 처리 중: ${t.batch ? t.batch.map(l => l.id).join(', ') + ` (${t.batch.length}랏)` : '—'} · 버퍼: ${t.buffer.map(l => `${l.id}(${F.curStep(l).name}, ${Math.round(S.t - l.batchSince)}s)`).join(', ') || '비어 있음'}</div>`).join('') +
-      `<p class="hint">배치 크기 최대 ${F.CFG.batchMax}랏, 최대 대기 ${F.CFG.batchMaxWait}s. 가득 차거나, Q-time이 임박하거나, 최대 대기를 넘기거나, 더 올 랏이 없으면 바로 시작합니다. 지금까지 ${S.stats.batches}배치, 평균 ${S.stats.batches ? (S.stats.batchLots / S.stats.batches).toFixed(2) : '—'}랏. 이 팹은 스텝 115개에 WIP가 46랏뿐이라 같은 스텝 랏이 동시에 모이기 어렵습니다 — 설정 비교 실험에서 WIP 상한을 올리면 배치가 커집니다.</p>`;
-    // 레티클 위치
+    $('d-batch').innerHTML = furn.map(t => `<div class="bt"><b>${t.id}</b> <span class="st">${t.state}</span> 처리 중: ${t.batch ? t.batch.map(l => l.id).join(', ') + ` (${t.batch.length} Lot)` : '—'} · 버퍼: ${t.buffer.map(l => `${l.id}(${F.curStep(l).name}, ${Math.round(S.t - l.batchSince)}s)`).join(', ') || '비어 있음'}</div>`).join('') +
+      `<p class="hint">Batch 크기 최대 ${F.CFG.batchMax} Lot, 최대 대기 ${F.CFG.batchMaxWait}s. 가득 차거나, Q-time이 임박하거나, 최대 대기를 넘기거나, 더 올 Lot이 없으면 바로 시작합니다. 지금까지 ${S.stats.batches} Batch, 평균 ${S.stats.batches ? (S.stats.batchLots / S.stats.batches).toFixed(2) : '—'} Lot. 이 Fab은 Step 115개에 WIP가 46 Lot뿐이라 같은 Step Lot이 동시에 모이기 어렵습니다 — 설정 비교 실험에서 WIP 상한을 올리면 Batch가 커집니다.</p>`;
+    // Reticle 위치
     const byLoc = {};
     Object.values(S.reticles).forEach(r => (byLoc[r.loc] = byLoc[r.loc] || []).push(r));
     const locs = ['LIB', ...[...(L.toolsByGroup.EUV || []), ...(L.toolsByGroup.PHO || [])].map(t => t.id)];
     $('d-ret').innerHTML = locs.map(loc => {
       const t = L.toolById[loc];
       const rs = (byLoc[loc] || []).map(r => `<span class="ret ${t && t.reticle === r.key ? 'on' : ''}" title="반송 ${r.moves}회">R-${r.key.toUpperCase()}</span>`).join('');
-      return `<div class="rl"><b>${loc === 'LIB' ? '레티클 스토커' : loc}</b>${rs || '<span class="hint">비어 있음</span>'}</div>`;
-    }).join('') + `<p class="hint">레티클은 한 장씩입니다. 다른 스캐너에 있으면 레티클 포드로 옮기고(5~7s), 그 스캐너가 지금 쓰는 중이면 끝날 때까지 기다립니다. 스캐너마다 내부 슬롯 ${F.CFG.retSlots}개. 진한 색이 스테이지에 올라간 레티클. 반송 ${S.stats.retMoves}회, 대기 ${S.stats.retWaits}회.</p>`;
+      return `<div class="rl"><b>${loc === 'LIB' ? 'Reticle Stocker' : loc}</b>${rs || '<span class="hint">비어 있음</span>'}</div>`;
+    }).join('') + `<p class="hint">Reticle은 한 장씩입니다. 다른 Scanner에 있으면 Reticle 포드로 옮기고(5~7s), 그 Scanner가 지금 쓰는 중이면 끝날 때까지 기다립니다. Scanner마다 내부 슬롯 ${F.CFG.retSlots}개. 진한 색이 스테이지에 올라간 Reticle. 반송 ${S.stats.retMoves}회, 대기 ${S.stats.retWaits}회.</p>`;
+  }
+  function drawGantt() {
     const { x: c, W, H } = fit($('d-gantt'));
     const tools = [...(L.toolsByGroup.EUV || []), ...(L.toolsByGroup.PHO || [])];
     const left = 70, horizon = 240, rowH = Math.min(34, (H - 30) / tools.length), sx = (W - left - 10) / horizon;
@@ -199,7 +202,7 @@
   $('flag-lookahead2').addEventListener('change', e => setFlag('lookahead', e.target.checked));
 
   // ---------- 실험 ----------
-  const FLAG_NAMES = { r2r: 'R2R 제어', fdc: 'FDC 감시', vm: '가상 계측(VM)', sampling: '동적 샘플링', lookahead: '병목 선행 스케줄' };
+  const FLAG_NAMES = { r2r: 'R2R 제어', fdc: 'FDC 감시', vm: 'Virtual Metrology(VM)', sampling: '동적 샘플링', lookahead: '병목 선행 스케줄' };
   function setFlag(k, v) {
     F.FLAGS[k] = v;
     F.log('MES', `제어 설정 변경: ${FLAG_NAMES[k]} ${v ? '켬' : '끔'}`, null, 'warn');
@@ -217,7 +220,7 @@
       Object.keys(FLAG_NAMES).map(k => `<label><input type="checkbox" data-f="${k}" ${preset.flags[k] ? 'checked' : ''}> ${FLAG_NAMES[k]}</label>`).join('') +
       `<label>OHT 대수 <select data-n="vehicles">${[24, 30, 36, 42].map(v => `<option ${v === preset.vehicles ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` +
       `<label>WIP 상한 <select data-n="wipMax">${[34, 46, 58].map(v => `<option ${v === preset.wipMax ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` +
-      `<label>EUV 스캐너 <select data-n="euv">${[1, 2, 3].map(v => `<option ${v === preset.euv ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` +
+      `<label>EUV Scanner <select data-n="euv">${[1, 2, 3].map(v => `<option ${v === preset.euv ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` +
       `<div class="prog"><i id="prog-${id}"></i></div></fieldset>`;
   }
   const base = { flags: { r2r: true, fdc: true, vm: true, sampling: true, lookahead: true }, vehicles: 36, wipMax: 46, euv: 2 };
@@ -235,7 +238,7 @@
     if (running) return;
     running = true;
     $('exp-run').disabled = true;
-    $('exp-result').innerHTML = '<p class="hint">두 설정을 같은 난수 씨앗으로 따로 돌리는 중입니다. 보고 있는 팹은 그대로 진행됩니다.</p>';
+    $('exp-result').innerHTML = '<p class="hint">두 설정을 같은 난수 씨앗으로 따로 돌리는 중입니다. 보고 있는 Fab은 그대로 진행됩니다.</p>';
     const dur = +$('exp-dur').value, seed = Math.floor(Math.random() * 1e9);
     ['A', 'B'].forEach(id => {
       results[id] = null;
@@ -259,9 +262,9 @@
   function showResults() {
     const a = results.A, b = results.B;
     const rows = [
-      ['무브 (스텝 완료)', 'moves', 1, true], ['팹 아웃 랏', 'out', 1, true], ['예측 수율 (출하 랏 평균)', 'yield', 100, true, '%'],
-      ['SPC 이탈', 'ooc', 1, false], ['리워크 판정', 'reworks', 1, false], ['랏 분할', 'splits', 1, false], ['스크랩 웨이퍼', 'scrapped', 1, false],
-      ['Q-time 위반', 'qviol', 1, false], ['FDC 인터락', 'fdcAlarms', 1, false], ['레티클 셋업', 'setups', 1, false], ['계측 생략', 'skipped', 1, null],
+      ['무브 (Step 완료)', 'moves', 1, true], ['Fab Out Lot', 'out', 1, true], ['예측 Yield (출하 Lot 평균)', 'yield', 100, true, '%'],
+      ['SPC 이탈', 'ooc', 1, false], ['Rework 판정', 'reworks', 1, false], ['Lot Split', 'splits', 1, false], ['Scrap Wafer', 'scrapped', 1, false],
+      ['Q-time 위반', 'qviol', 1, false], ['FDC Interlock', 'fdcAlarms', 1, false], ['Reticle Setup', 'setups', 1, false], ['Metrology 생략', 'skipped', 1, null],
       ['EUV 가동률', 'euvUtil', 100, true, '%'], ['장비 가동률', 'toolUtil', 100, true, '%'], ['OHT 가동률', 'ohtUtil', 100, null, '%'], ['빈 FOUP 부족', 'noFoup', 1, false]
     ];
     const v = (k, s, x) => x[k] === null || x[k] === undefined ? '—' : (x[k] * s).toFixed(s === 100 ? 1 : 0);
@@ -274,12 +277,13 @@
   }
 
   function render() {
-    if (!dlg.open) return;
+    if (F.page !== 'ana') return;
     if (tab === 'kpi') renderKpi();
     else if (tab === 'sched') renderSched();
   }
   F.dash = {
-    open() { if (!dlg.open) dlg.showModal(); syncFlags(); render(); },
+    open() { F.go('ana'); syncFlags(); render(); },
+    renderEquip,
     render,
     setFlag
   };

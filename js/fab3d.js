@@ -1,4 +1,4 @@
-/* 팹 평면도 3D 보기 (Three.js r147, 3D를 처음 켤 때만 불러온다)
+/* Fab 평면도 3D 보기 (Three.js r147, 3D를 처음 켤 때만 불러온다)
    좌표: 2D 평면 (x, y) → 3D (X = x - 800, Z = y - 460), Y = 높이. 1 단위 = 0.1m */
 (function (F) {
   const S = F.S, L = F.L, G = F.GROUPS;
@@ -74,7 +74,7 @@
     const b = $('z-3d');
     if (b) { b.textContent = V.active ? '2D 보기' : '3D 보기'; b.classList.toggle('on', V.active); }
     const h = document.querySelector('.zoomhint');
-    if (h) h.textContent = V.active ? '왼쪽 드래그: 회전 · 오른쪽 드래그: 이동 · 휠: 확대 · 장비 클릭: 가까이 가서 내부 보기 → 한 번 더: 공정 상세 · FOUP 클릭: 따라가기' : '휠: 확대·축소 · 드래그: 이동 · 더블클릭: 랏으로 최대 확대 (장비 내부가 보입니다)';
+    if (h) h.textContent = V.active ? '왼쪽 드래그: 회전 · 오른쪽 드래그: 이동 · 휠: 확대 · 장비 클릭: 가까이 가서 내부 보기 → 한 번 더: 공정 상세 · FOUP 클릭: 따라가기' : '휠: 확대·축소 · 드래그: 이동 · 더블클릭: Lot으로 최대 확대 (장비 내부가 보입니다)';
   }
 
   const P = (x, y, z) => new THREE.Vector3(x - OX, y, z - OZ);
@@ -172,13 +172,13 @@
       scene.add(name);
       toolObjs[t.id] = { body, lamps, bar, h, top, name, stripe, state: null };
     });
-    // 로드포트 (바닥에 놓인 받침대, 천장 레일 바로 아래)
+    // Load Port (바닥에 놓인 받침대, 천장 레일 바로 아래)
     L.ports.filter(p => p.kind === 'tool').forEach(p => {
       const lp = edges(boxMesh(14, PORT_H, 14, mat('#F2F4F6')), 0x9aa6b1);
       lp.position.copy(P(p.x, PORT_H / 2, p.y));
       scene.add(lp);
     });
-    // 스토커
+    // Stocker
     L.stockers.forEach(s => {
       const st = edges(boxMesh(s.w, STK_H, s.h, new THREE.MeshLambertMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.22, depthWrite: false })), 0x7f8c98);
       st.position.copy(P(s.x + s.w / 2, STK_H / 2, s.y + s.h / 2));
@@ -191,7 +191,7 @@
       const car = boxMesh(14, 3, 8, mat('#4E5B67'));
       scene.add(mast); scene.add(car);
       craneObjs.push({ s, mast, car });
-      const lb = label(s.kind === 'bay' ? '스토커' : s.label, '#3A4754', 26);
+      const lb = label(s.kind === 'bay' ? 'Stocker' : s.label, '#3A4754', 26);
       lb.position.copy(P(s.x + s.w / 2, STK_H + 10, s.y + s.h / 2));
       scene.add(lb);
     });
@@ -279,8 +279,8 @@
   }
   const LAY = {
     cluster: { ll: [[0.12, 0.3], [0.12, 0.7]], tm: [0.47, 0.5], ch: [[0.47, 0.08], [0.86, 0.27], [0.86, 0.73], [0.47, 0.92]] },
-    PHO: [['코터', 0.16, 0.1], ['베이크', 0.16, 0.36], ['스캐너', 0.66, 0.5], ['PEB', 0.16, 0.64], ['현상', 0.16, 0.9]],
-    CMP: [['P1', 0.34, 0.25], ['P2', 0.8, 0.25], ['P3', 0.8, 0.75], ['세정', 0.34, 0.75]],
+    PHO: [['코터', 0.16, 0.1], ['베이크', 0.16, 0.36], ['Scanner', 0.66, 0.5], ['PEB', 0.16, 0.64], ['현상', 0.16, 0.9]],
+    CMP: [['P1', 0.34, 0.25], ['P2', 0.8, 0.25], ['P3', 0.8, 0.75], ['Clean', 0.34, 0.75]],
     CLN: [['SC1', 0.55, 0.1], ['린스', 0.55, 0.37], ['HF', 0.55, 0.63], ['건조', 0.55, 0.9]]
   };
   const V3 = (p, y) => P(p.x, y, p.y);
@@ -307,7 +307,7 @@
         const m = new THREE.MeshLambertMaterial({ color: G[t.group].floor, transparent: true, opacity: 0.32, emissive: gc, emissiveIntensity: 0, depthWrite: false });
         add(edges(new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 13, 22), m), 0x8c98a4), p.x, 6.5, p.y);
         I.glow.push(m);
-        lbl('챔버 ' + 'ABCD'[k], p, 18);
+        lbl('Chamber ' + 'ABCD'[k], p, 18);
         return p;
       });
     } else if (t.group === 'PHO' || t.group === 'EUV' || t.group === 'CMP' || t.group === 'CLN') {
@@ -321,7 +321,7 @@
           const hh = t.group === 'EUV' ? 30 : 24;
           m = new THREE.MeshLambertMaterial({ color: t.group === 'EUV' ? '#C9C6F2' : '#F3E3B2', transparent: true, opacity: 0.5, emissive: gc, emissiveIntensity: 0, depthWrite: false });
           add(edges(boxMesh(22, hh, 26, m), 0x8c98a4), p.x, hh / 2, p.y);
-          lbl(t.group === 'EUV' ? 'EUV 스캐너' : 'ArF 스캐너', p, hh + 5); y = 10;
+          lbl(t.group === 'EUV' ? 'EUV Scanner' : 'ArF Scanner', p, hh + 5); y = 10;
         } else if (t.group === 'CMP' && k < 3) {
           m = new THREE.MeshLambertMaterial({ color: '#8FBF88', emissive: gc, emissiveIntensity: 0 });
           add(new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 3, 24), m), p.x, 2, p.y);
@@ -375,7 +375,7 @@
       }
     } else {
       I.kind = 'sorter';
-      lbl('소터 로봇', fr.pt(0.4, 0.5), 14);
+      lbl('Sorter 로봇', fr.pt(0.4, 0.5), 14);
     }
     for (let k = 0; k < 8; k++) {
       const w = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.7, 20), new THREE.MeshLambertMaterial({ color: '#6E7C89', emissive: '#000000' }));
@@ -430,7 +430,7 @@
       }
       if (armTo) I.arm.rotation.y = -Math.atan2(armTo.y - I.tm.y, armTo.x - I.tm.x);
       else I.arm.rotation.y += 0.01;
-      if (run) info = `웨이퍼 ${Math.min(n, Math.floor(pos) + 1)}/${n} · 챔버 4개 병렬`;
+      if (run) info = `Wafer ${Math.min(n, Math.floor(pos) + 1)}/${n} · Chamber 4개 병렬`;
     } else if (I.kind === 'line') {
       const S1 = I.st.length, pos = run ? t.progress * (n + S1) : -1;
       const pts = I.st.map(s => V3(s.p, s.y));
@@ -447,7 +447,7 @@
         wafer(p);
       }
       if (I.heads) I.heads.forEach((h, k) => { h.position.x = P(I.st[k].p.x + Math.sin(now / 300 + k) * 3, 0, 0).x; });
-      if (run) info = `웨이퍼 ${Math.min(n, Math.max(1, Math.floor(pos)))}/${n}`;
+      if (run) info = `Wafer ${Math.min(n, Math.max(1, Math.floor(pos)))}/${n}`;
     } else if (I.kind === 'furnace') {
       const hot = run && t.progress > 0.2 && t.progress < 0.85;
       I.tubeMat.emissiveIntensity = hot ? 0.35 + 0.1 * Math.sin(now / 400) : 0;
@@ -455,8 +455,8 @@
       const loaded = !run ? 0 : t.progress < 0.2 ? Math.floor(t.progress / 0.2 * nb) : t.progress > 0.85 ? Math.ceil((1 - (t.progress - 0.85) / 0.15) * nb) : nb;
       const shown = Math.round(loaded / Math.max(25, nb) * 25);
       I.boat.forEach((w, k) => { w.visible = k < shown; w.material = sel ? mat('#1F4FD8') : mat('#6E7C89'); });
-      if (run) info = t.progress < 0.2 ? `보트 장입 ${loaded}/${nb}장${t.batch ? ` · ${t.batch.length}랏 배치` : ''}` : t.progress > 0.85 ? '보트 언로드' : `${t.batch ? t.batch.length + '랏 배치 ' : ''}열처리 ${Math.round((t.progress - 0.2) / 0.65 * 100)}%`;
-      else if (t.batchCap) info = t.buffer.length ? `배치 대기 ${t.buffer.length}/${F.CFG.batchMax}랏` : '배치 퍼니스';
+      if (run) info = t.progress < 0.2 ? `보트 장입 ${loaded}/${nb}장${t.batch ? ` · ${t.batch.length} Lot Batch` : ''}` : t.progress > 0.85 ? '보트 언로드' : `${t.batch ? t.batch.length + ' Lot Batch ' : ''}열처리 ${Math.round((t.progress - 0.2) / 0.65 * 100)}%`;
+      else if (t.batchCap) info = t.buffer.length ? `Batch 대기 ${t.buffer.length}/${F.CFG.batchMax} Lot` : 'Batch Furnace';
     } else if (I.kind === 'implant' || I.kind === 'metro') {
       const plat = V3(I.plat, 4.4);
       if (I.beamM) I.beamM.opacity = 0;
@@ -466,7 +466,7 @@
         wafer(p);
         if (f >= 0.15 && f <= 0.85 && I.beamM) I.beamM.opacity = 0.5 + 0.3 * Math.sin(now / 80);
         if (f < 0.15 || f > 0.85) robotZ = p.z;
-        info = `웨이퍼 ${j + 1}/${n}`;
+        info = `Wafer ${j + 1}/${n}`;
       }
     } else if (I.kind === 'sorter') {
       const sj = t.sortJob;
@@ -532,7 +532,7 @@
       if (o.bar.visible) { o.bar.scale.x = Math.max(0.02, t.progress); }
     });
     updateOpenTools(now);
-    // 크레인
+    // Crane
     craneObjs.forEach(({ s, mast, car }) => {
       const cr = s.crane;
       mast.position.copy(P(cr.x, STK_H / 2, cr.y));
@@ -587,7 +587,7 @@
       }
     });
     L.ports.forEach(pt => { if (pt.lot && !hoisting.has(pt.lot)) place(pt.lot, P(pt.x, PORT_H + FS / 2, pt.y)); });
-    // 배치 퍼니스 내부 버퍼
+    // Batch Furnace 내부 버퍼
     L.tools.forEach(t => { if (t.batchCap) [...t.buffer, ...(t.batch || []), ...t.outQ].forEach(l => { const q = F.lotPos(l); place(l, P(q.x, 6, q.y)); }); });
     L.stockers.forEach(s => s.lots.forEach(c => {
       if (hoisting.has(c)) return;
@@ -609,7 +609,7 @@
       b.rotation.y = -Math.atan2(e.dy, e.dx);
     });
 
-    // 선택 랏 표시 + 따라가기
+    // 선택 Lot 표시 + 따라가기
     const sp = sel && sel.state !== 'SHIP' ? currentPos(sel, hoisting) : null;
     selRing.visible = !!sp;
     if (sp) { selRing.position.copy(sp); selRing.scale.setScalar(1 + 0.15 * Math.sin(now / 200)); }
@@ -698,7 +698,7 @@
       if (!u) { tip.hidden = true; return; }
       let text = '';
       if (u.kind === 'tool') { const x = u.ref; text = `${x.id}  ${G[x.group].name}\nE10 ${x.state} — ${(F.STATE_KO || {})[x.state] || ''}${x.cur ? `\n처리 중 ${x.cur.id} · ${F.curStep(x.cur).name}` : ''}\n${V.openSet && V.openSet.has(x.id) ? '클릭: 공정 상세' : '클릭: 가까이 가서 내부 보기'}`; }
-      else if (u.kind === 'lot') { const l = u.ref, st = F.curStep(l); text = `${l.id}${l.prio === 'hot' ? ' · 핫랏' : ''}${l.hold ? ' · 홀드' : ''}\n${st ? `다음 ${l.idx + 1}/${l.route.length} ${st.name}` : '팹 아웃'}\n클릭: 따라가기`; }
+      else if (u.kind === 'lot') { const l = u.ref, st = F.curStep(l); text = `${l.id}${l.prio === 'hot' ? ' · Hot Lot' : ''}${l.hold ? ' · Hold' : ''}\n${st ? `다음 ${l.idx + 1}/${l.route.length} ${st.name}` : 'Fab Out'}\n클릭: 따라가기`; }
       else if (u.kind === 'veh') { const v = u.ref; text = `${v.id} OHT${v.failed ? ' — 고장' : ''}\n${v.job ? `${v.job.lot.id}: ${v.job.from.id} → ${v.job.to.id}` : '빈 차'}`; }
       tip.textContent = text; tip.hidden = false;
       const r = box.getBoundingClientRect();

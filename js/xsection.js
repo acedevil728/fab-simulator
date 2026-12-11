@@ -1,4 +1,4 @@
-/* 웨이퍼 단면 (FinFET): 핀 방향 단면(NMOS 2게이트 + PMOS 2게이트)과 게이트 방향 단면(핀 4개) */
+/* Wafer 단면 (FinFET): Fin 방향 단면(NMOS 2Gate + PMOS 2Gate)과 Gate 방향 단면(Fin 4개) */
 (function (F) {
   const W = 1000, H = 430;
   const BG = '#FBFCFD';
@@ -6,30 +6,30 @@
   const INF = 1e9;
 
   const M = {
-    si: { c: '#AEB8C2', n: '실리콘 핀' },
-    ox: { c: '#E6E0CC', n: '산화막' },
+    si: { c: '#AEB8C2', n: '실리콘 Fin' },
+    ox: { c: '#E6E0CC', n: 'Oxide' },
     sin: { c: '#7FA9B3', n: '질화막 SiN' },
-    asi: { c: '#C9B37E', n: 'a-Si 맨드릴' },
-    poly: { c: '#C47F4E', n: '더미 폴리' },
-    pr: { c: 'rgba(227,170,20,.72)', n: '감광막', solid: '#E3AA14' },
+    asi: { c: '#C9B37E', n: 'a-Si Mandrel' },
+    poly: { c: '#C47F4E', n: 'Dummy Poly' },
+    pr: { c: 'rgba(227,170,20,.72)', n: 'PR', solid: '#E3AA14' },
     nw: { c: 'rgba(78,124,208,.20)', n: 'N-well', solid: '#B9CBEF' },
     pw: { c: 'rgba(210,88,138,.18)', n: 'P-well', solid: '#F0C3D5' },
-    epn: { c: '#6F8FD6', n: 'SiP 에피 (NMOS S/D)' },
-    epp: { c: '#D48AA8', n: 'SiGe 에피 (PMOS S/D)' },
+    epn: { c: '#6F8FD6', n: 'SiP Epi (NMOS S/D)' },
+    epp: { c: '#D48AA8', n: 'SiGe Epi (PMOS S/D)' },
     hk: { c: '#2E8B57', n: 'HfO₂ high-k' },
     wfp: { c: '#A0785A', n: 'TiN 일함수' },
     wfn: { c: '#7C6CB0', n: 'TiAl 일함수' },
     w: { c: '#69778A', n: '텅스텐' },
-    co: { c: '#4F6A9A', n: '코발트 컨택' },
-    tin: { c: '#9C8A6A', n: '배리어' },
+    co: { c: '#4F6A9A', n: '코발트 Contact' },
+    tin: { c: '#9C8A6A', n: 'Barrier' },
     lowk: { c: '#D9E7D3', n: 'low-k' },
-    sicn: { c: '#5E8F96', n: 'SiCN 캡' },
+    sicn: { c: '#5E8F96', n: 'SiCN Cap' },
     cu: { c: '#CF7A3C', n: '구리' },
     pas: { c: '#C3CED6', n: '보호막' },
     void: { c: BG, n: null }
   };
 
-  // ---- 핀 방향 단면 기하 ----
+  // ---- Fin 방향 단면 기하 ----
   const CUT = [[0, 40], [480, 520], [960, 1000]];
   const FINS = [[40, 480], [520, 960]];
   const GX = [150, 310, 630, 790], GW = 36;
@@ -47,7 +47,7 @@
   const sideL = GX.map(x => [x - 12, 218, 12, 82]), sideR = GX.map(x => [x + GW, 218, 12, 82]);
   const lines = (cs, w, y, h) => cs.map(x => [x - w / 2, y, w, h]);
 
-  // [재료, 생기는 스텝, 사라지는 스텝, 사각형들] — 그리는 순서 = 뒤 → 앞
+  // [재료, 생기는 Step, 사라지는 Step, 사각형들] — 그리는 순서 = 뒤 → 앞
   const RAW = [
     // 층간 절연막 (뒤)
     ['ox', 'ild0', 'ild0_cmp', [[0, 200, 1000, 100]]],
@@ -60,16 +60,16 @@
     ['lowk', 'imd3', INF, [[0, 60, 1000, 47]]],
     ['sicn', 'imd3', INF, [[0, 107, 1000, 3]]],
     ['pas', 'pass', INF, [[0, 30, 1000, 30]]],
-    // 기판 + 웰
+    // 기판 + Well
     ['si', 0, INF, [[0, 300, 1000, 130]]],
     ['nw', 'nw_imp', INF, [[500, 300, 500, 110]]],
     ['pw', 'pw_imp', INF, [[0, 300, 500, 110]]],
-    // 핀 컷 / STI
+    // Fin 컷 / STI
     ['void', 'fin_etch', 'sti_fill', span(CUT, 300, 110)],
     ['ox', 'sti_fill', 'sti_cmp', [[0, 240, 1000, 40]]],
     ['ox', 'sti_fill', 'fin_rev', span(CUT, 280, 130)],
     ['ox', 'fin_rev', INF, span(CUT, 352, 58)],
-    // 패드 / 하드마스크 / 맨드릴 / SADP 스페이서
+    // 패드 / Hard Mask / Mandrel / SADP Spacer
     ['ox', 'padox', 'fincut_etch', [[0, 296, 1000, 4]]],
     ['ox', 'fincut_etch', 'fin_rev', span(FINS, 296, 4)],
     ['sin', 'hm', 'fincut_etch', [[0, 280, 1000, 16]]],
@@ -78,7 +78,7 @@
     ['ox', 'fin_sp', 'fin_spetch', [[0, 268, 1000, 12]]],
     ['ox', 'fin_spetch', 'fincut_etch', [[0, 262, 1000, 18]]],
     ['ox', 'fincut_etch', 'fin_etch', span(FINS, 262, 18)],
-    // 더미 게이트
+    // Dummy Gate
     ['ox', 'dox', 'g_etch', span(FINS, 296, 4)],
     ['ox', 'g_etch', 'dox_rm', span(GATES, 296, 4)],
     ['poly', 'dpoly', 'g_etch', [[0, 230, 1000, 66], ...span(CUT, 296, 56)]],
@@ -88,10 +88,10 @@
     ['asi', 'g_metch', 'g_spetch', [[186, 200, 124, 18], [666, 200, 124, 18]]],
     ['ox', 'g_sp', 'g_spetch', [[0, 214, 1000, 4], ...span(GATES, 200, 18)]],
     ['ox', 'g_spetch', 'g_etch', span(GATES, 200, 18)],
-    // 게이트 스페이서
+    // Gate Spacer
     ['sin', 'gsp', 'gsp_etch', [[0, 286, 1000, 10], ...GX.map(x => [x - 12, 206, GW + 24, 90])]],
     ['sin', 'gsp_etch', INF, [...sideL, ...sideR]],
-    // S/D 리세스 + 에피
+    // S/D Recess + Epi
     ['void', 'n_rec', 'n_epi', span(SDN, 296, 40)],
     ['void', 'p_rec', 'p_epi', span(SDP, 296, 40)],
     ['epn', 'n_epi', INF, SDN.map(epi)],
@@ -108,12 +108,12 @@
     ['void', 'g_rec', 'sac', span(GATES, 218, 18)],
     ['sin', 'sac', INF, span(GATES, 218, 18)],
     ['sin', 'sac', 'sac_cmp', [[0, 206, 1000, 12]]],
-    // 트렌치 컨택 (Co)
+    // Trench Contact (Co)
     ['void', 'tc_etch', 'tc_bar', at(SDC, 50, 190, 92)],
     ['tin', 'tc_bar', INF, at(SDC, 50, 190, 92)],
     ['co', 'tc_fill', INF, at(SDC, 44, 190, 89)],
     ['co', 'tc_fill', 'tc_cmp', [[0, 180, 1000, 10]]],
-    // 게이트 컨택 (W)
+    // Gate Contact (W)
     ['void', 'gc_etch', 'gc_fill', at(GC, 20, 190, 46)],
     ['w', 'gc_fill', INF, at(GC, 20, 190, 46)],
     ['w', 'gc_fill', 'gc_cmp', [[0, 180, 1000, 10]]],
@@ -143,7 +143,7 @@
   const num = k => (typeof k === 'number' ? k : K(k));
   const FE = RAW.map(([m, a, b, r]) => ({ m, from: num(a), to: num(b), r }));
 
-  // 감광막: (생기는 스텝, 사라지는 스텝, y, h, 열린 구간, EUV 여부)
+  // PR: (생기는 Step, 사라지는 Step, y, h, 열린 구간, EUV 여부)
   const PRR = [
     ['fin_ph', 'fin_metch', 234, 18, []],
     ['fincut_ph', 's2', 234, 18, CUT],
@@ -167,7 +167,7 @@
   const PR = PRR.map(([a, b, y, h, open, euv]) => ({ from: K(a), to: K(b), y, h, open, euv }));
   const IMP_OPEN = { nw_imp: [[500, 1000]], pw_imp: [[0, 500]] };
 
-  // ---- 게이트 방향 단면 (작은 창) ----
+  // ---- Gate 방향 단면 (작은 창) ----
   const IW = 300, IH = 200;
   const MAN = [[52, 90], [192, 230]];
   const FIN_X = [[40, 52], [90, 102], [180, 192], [230, 242]];
@@ -247,7 +247,7 @@
     const target = Math.min(235, topSurface(done) - 52);
     if (v.lot !== lot.id) { v.yTop = target; v.lot = lot.id; }
     v.yTop += (target - v.yTop) * 0.08;
-    // 캔버스가 세로로 길면 게이트 방향 단면을 아래에 둔다
+    // 캔버스가 세로로 길면 Gate 방향 단면을 아래에 둔다
     const stack = v.h > v.w * 0.55;
     const insetW = stack ? Math.min(v.w * 0.6, 340) : Math.min(v.w * 0.3, 230);
     const mainW = stack ? v.w : v.w - insetW - 16;
@@ -287,16 +287,16 @@
     ctx.fillStyle = '#5D6A77';
     ctx.font = '600 15px "IBM Plex Sans KR", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('NMOS 핀 (SiP S/D)', 260, Y_BOT + 16); ctx.fillText('PMOS 핀 (SiGe S/D)', 740, Y_BOT + 16);
+    ctx.fillText('NMOS Fin (SiP S/D)', 260, Y_BOT + 16); ctx.fillText('PMOS Fin (SiGe S/D)', 740, Y_BOT + 16);
     ctx.textAlign = 'left';
 
-    // 게이트 방향 단면
+    // Gate 방향 단면
     const ix = stack ? 10 : v.w - insetW - 6, iy = stack ? mainH + 8 : 6, ih = stack ? Math.min(v.h - mainH - 14, insetW * IH / IW + 18) : Math.min(v.h - 34, insetW * IH / IW + 18);
     ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
     ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#D2D9DF'; ctx.lineWidth = 1;
     ctx.fillRect(ix, iy, insetW, ih); ctx.strokeRect(ix + 0.5, iy + 0.5, insetW - 1, ih - 1);
     ctx.fillStyle = '#5D6A77'; ctx.font = '500 10.5px "IBM Plex Sans KR", sans-serif';
-    ctx.fillText('게이트 방향 단면 (핀 4개)', ix + 6, iy + 13);
+    ctx.fillText('Gate 방향 단면 (Fin 4개)', ix + 6, iy + 13);
     const is = Math.min((insetW - 12) / IW, (ih - 22) / IH);
     ctx.setTransform(v.dpr * is, 0, 0, v.dpr * is, v.dpr * (ix + 6), v.dpr * (iy + 18));
     ctx.fillStyle = BG; ctx.fillRect(0, 0, IW, IH);

@@ -37,7 +37,7 @@
     });
     ctx.textAlign = 'left';
 
-    // 점: 지나온 방문 + 남은 라우트
+    // 점: 지나온 방문 + 남은 Route
     const past = lot.trace.map(t => ({ g: t.group, rw: t.rework, name: t.name }));
     const curIdx = past.length - (lot.state === 'PROC' ? 1 : 0);
     const future = lot.route.slice(lot.idx + (lot.state === 'PROC' ? 1 : 0)).map(s => ({ g: s.group, rw: !!s.rework, name: s.name, future: true }));
@@ -87,7 +87,7 @@
     ctx.textBaseline = 'alphabetic';
   }
 
-  // 점을 누르면 그 스텝의 공정 상세
+  // 점을 누르면 그 Step의 공정 상세
   let lastPts = null;
   canvas.addEventListener('click', ev => {
     const lot = F.lotById(F.selected);

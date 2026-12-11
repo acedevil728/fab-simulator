@@ -1,4 +1,4 @@
-/* 팹 평면도 렌더링 (캔버스) */
+/* Fab 평면도 렌더링 (캔버스) */
 (function (F) {
   const L = F.L, S = F.S, G = F.GROUPS;
   const canvas = document.getElementById('fab');
@@ -35,7 +35,7 @@
     R.ox = R.w / 2 - R.cam.x * R.scale;
     R.oy = R.h / 2 - R.cam.y * R.scale;
   }
-  // 카메라가 팹 밖으로 너무 나가지 않게
+  // 카메라가 Fab 밖으로 너무 나가지 않게
   function clampCam(c) {
     c.z = Math.max(1, Math.min(R.zMax, c.z));
     const s = R.fit * c.z;
@@ -117,7 +117,7 @@
       c.fillText(t.id, t.left ? t.x + 9 : t.x + 5, t.y + (R.scale > 3.2 && !mini ? 7 : 11));
     });
 
-    // 스토커
+    // Stocker
     L.stockers.forEach(s => {
       if (v && !inView(v, s.x, s.y, s.w, s.h)) return;
       c.fillStyle = '#FFFFFF';
@@ -132,7 +132,7 @@
       c.fillStyle = COL.muted;
       c.font = `600 9.5px ${FONT}`;
       c.textAlign = 'center';
-      if (s.kind === 'bay') c.fillText('스토커', s.x + s.w / 2, s.y + s.h - 9);
+      if (s.kind === 'bay') c.fillText('Stocker', s.x + s.w / 2, s.y + s.h - 9);
       else {
         c.fillStyle = COL.ink; c.font = `700 11px ${FONT}`;
         c.fillText(s.label, s.x + s.w / 2, s.y + 14);
@@ -165,7 +165,7 @@
       }
     });
 
-    // 로드포트
+    // Load Port
     L.ports.forEach(p => {
       if (v && !inView(v, p.x - 8, p.y - 8, 16, 16)) return;
       c.fillStyle = '#FFFFFF';
@@ -241,19 +241,19 @@
       case 'DIF': // 세로 튜브 2개
         [-9, 9].forEach(dx => { c.beginPath(); c.arc(cx + dx, cy, 8, 0, Math.PI * 2); c.fill(); c.stroke(); });
         break;
-      case 'PHO': // 트랙 + 스캐너
+      case 'PHO': // Track + Scanner
         c.fillRect(cx - 24, cy - 14, 20, 28); c.strokeRect(cx - 24, cy - 14, 20, 28);
         c.fillRect(cx, cy - 16, 24, 32); c.strokeRect(cx, cy - 16, 24, 32);
         c.beginPath(); c.arc(cx + 12, cy, 7, 0, Math.PI * 2); c.stroke();
         break;
-      case 'ETC': case 'CVD': case 'MET': // 클러스터 툴: 트랜스퍼 챔버 + 프로세스 챔버
+      case 'ETC': case 'CVD': case 'MET': // 클러스터 툴: 트랜스퍼 Chamber + 프로세스 Chamber
         c.beginPath(); c.arc(cx, cy, 9, 0, Math.PI * 2); c.fill(); c.stroke();
         for (let k = 0; k < 4; k++) {
           const a = -Math.PI / 2 + k * Math.PI / 2 + Math.PI / 4;
           c.beginPath(); c.arc(cx + Math.cos(a) * 17, cy + Math.sin(a) * 15, 7, 0, Math.PI * 2); c.fill(); c.stroke();
         }
         break;
-      case 'CMP': // 연마 패드
+      case 'CMP': // Polish 패드
         [-11, 11].forEach(dx => { c.beginPath(); c.arc(cx + dx, cy, 10, 0, Math.PI * 2); c.fill(); c.stroke(); });
         break;
       case 'CLN': // 습식 배스
@@ -293,7 +293,7 @@
     c.fillStyle = 'rgba(255,255,255,.55)';
     c.fillRect(x - w / 2 + 2 * s, y - w / 2 + 2 * s, w - 4 * s, 2 * s);
     if (R.scale > 2.6) {
-      // 확대 시: FOUP 앞면의 웨이퍼 슬롯
+      // 확대 시: FOUP 앞면의 Wafer 슬롯
       c.fillStyle = 'rgba(255,255,255,.5)';
       const n = Math.min(lot.wafers, 25);
       for (let i = 0; i < n; i += 2) c.fillRect(x - w / 2 + 2 * s, y - w / 2 + (4 + i * 0.25) * s, w - 4 * s, 0.35 * s);
@@ -352,7 +352,7 @@
     drawStatic(ctx, vr, false);
     const selLot = F.selected ? F.lotById(F.selected) : null;
 
-    // 선택 랏의 다음 장비 그룹 강조
+    // 선택 Lot의 다음 장비 그룹 강조
     if (selLot && selLot.state !== 'SHIP') {
       const st = F.curStep(selLot);
       if (st) {
@@ -400,7 +400,7 @@
         ctx.fillStyle = '#E3E8EC'; ctx.fillRect(bx, t.y + t.h - 7, bw, 4);
         ctx.fillStyle = COL.PRD; ctx.fillRect(bx, t.y + t.h - 7, bw * (t.phase === 'run' ? t.progress : 0.02), 4);
         if (R.scale <= 3) {
-          // 웨이퍼 한 장이 챔버 안에서 도는 표시
+          // Wafer 한 장이 Chamber 안에서 도는 표시
           const cx = t.left ? t.x + 40 : t.x + 32, cy = t.y + 38;
           const a = now / 400;
           ctx.fillStyle = t.cur.id === F.selected ? COL.sel : '#7E8C99';
@@ -420,7 +420,7 @@
           const tx = t.left ? t.x + 9 : t.x + 5;
           ctx.font = `500 4px ${FONT}`; ctx.fillStyle = COL.muted;
           ctx.fillText(st ? st.name.slice(0, 14) : '', tx, t.y + 17);
-          ctx.fillText(t.phase === 'run' ? `웨이퍼 ${Math.min(t.cur.wafers, Math.floor(t.progress * t.cur.wafers) + 1)}/${t.cur.wafers}` : 'TrackIn·레시피', tx, t.y + 22);
+          ctx.fillText(t.phase === 'run' ? `Wafer ${Math.min(t.cur.wafers, Math.floor(t.progress * t.cur.wafers) + 1)}/${t.cur.wafers}` : 'TrackIn·Recipe', tx, t.y + 22);
           if (t.cur.ppid) ctx.fillText(t.cur.ppid, tx, t.y + 27);
         }
       }
@@ -437,7 +437,7 @@
       }
     });
 
-    // 스토커 안 FOUP
+    // Stocker 안 FOUP
     L.stockers.forEach(s => {
       if (!inView(vr, s.x - 20, s.y - 20, s.w + 40, s.h + 40)) return;
       let over = 0;
@@ -448,7 +448,7 @@
         drawFoup(ctx, p.x, p.y, lot, 0.9, R.scale > 2.6);
       });
       if (over) { ctx.fillStyle = COL.ink; ctx.font = `600 9px ${FONT}`; ctx.fillText('+' + over, s.x + 4, s.y + s.h - 20); }
-      // 크레인 (수평 갠트리 + 캐리지)
+      // Crane (수평 갠트리 + 캐리지)
       const cr = s.crane;
       ctx.strokeStyle = 'rgba(78,91,103,.55)'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(s.x + 2, cr.y); ctx.lineTo(s.x + s.w - 2, cr.y); ctx.stroke();
@@ -457,12 +457,12 @@
       if (cr.carry) drawFoup(ctx, cr.x, cr.y, cr.carry, 0.9, false);
     });
 
-    // 배치 퍼니스 내부 버퍼의 FOUP, 포토 장비의 레티클
+    // Batch Furnace 내부 버퍼의 FOUP, Photo 장비의 Reticle
     L.tools.forEach(t => {
       if (!inView(vr, t.x, t.y, t.w, t.h)) return;
       if (t.batchCap) {
         [...t.buffer, ...(t.batch || []), ...t.outQ].forEach(l => { const p = F.lotPos(l); drawFoup(ctx, p.x, p.y, l, 0.75, false); });
-        if (R.scale > 1.2) { ctx.fillStyle = COL.muted; ctx.font = `600 ${R.scale > 3 ? 3.4 : 6}px ${FONT}`; ctx.fillText(`배치 ${t.buffer.length + (t.batch ? t.batch.length : 0)}/${F.CFG.batchMax}`, t.left ? t.x + 9 : t.x + 5, t.y + t.h - (R.scale > 3 ? 3 : 14)); }
+        if (R.scale > 1.2) { ctx.fillStyle = COL.muted; ctx.font = `600 ${R.scale > 3 ? 3.4 : 6}px ${FONT}`; ctx.fillText(`Batch ${t.buffer.length + (t.batch ? t.batch.length : 0)}/${F.CFG.batchMax}`, t.left ? t.x + 9 : t.x + 5, t.y + t.h - (R.scale > 3 ? 3 : 14)); }
       } else if (t.group === 'DIF' && R.scale > 1.2 && R.scale <= 3) {
         ctx.fillStyle = COL.muted; ctx.font = `600 6px ${FONT}`; ctx.fillText('RTA', t.left ? t.x + 9 : t.x + 5, t.y + 20);
       }
@@ -475,7 +475,7 @@
       }
     });
 
-    // 포트 위 FOUP / 예약 표시
+    // Port 위 FOUP / 예약 표시
     L.ports.forEach(p => {
       if (p.reserved && !p.lot) {
         ctx.strokeStyle = p.reserved === F.selected ? COL.sel : '#9AA6B1';
@@ -485,7 +485,7 @@
       if (p.lot) drawFoup(ctx, p.x, p.y, p.lot, 0.9);
     });
 
-    // 선택 랏 경로
+    // 선택 Lot 경로
     if (selLot && selLot.loc && selLot.loc.type === 'veh') {
       const v = selLot.loc.veh;
       if (v.path && v.path.length) {
@@ -546,7 +546,7 @@
       }
       ctx.fillStyle = v.failed ? COL.UDT : '#4E5B67';
       ctx.font = `${v.failed ? 700 : 500} ${R.scale > 2.2 ? 5 : 8}px ${FONT}`;
-      ctx.fillText(v.failed ? v.id + ' 고장' : v.waitCrane ? v.id + ' 크레인 대기' : v.id, p.x + 9, p.y - 9);
+      ctx.fillText(v.failed ? v.id + ' 고장' : v.waitCrane ? v.id + ' Crane 대기' : v.id, p.x + 9, p.y - 9);
       if (R.scale > 2.2 && v.job) {
         ctx.font = `500 3.6px ${FONT}`;
         ctx.fillText(`${v.job.id} → ${v.job.to.id}`, p.x + 9, p.y - 4.5);
@@ -562,7 +562,7 @@
       }
     });
 
-    // 선택 랏 위치 펄스
+    // 선택 Lot 위치 펄스
     if (selLot) {
       const p = F.lotPos(selLot);
       if (p && selLot.state !== 'SHIP') {
@@ -586,7 +586,7 @@
   const STATIONS = {
     cluster: { list: [['LL', 0.2, 0.32], ['LL', 0.2, 0.68], ['A', 0.5, 0.13], ['B', 0.84, 0.3], ['C', 0.84, 0.7], ['D', 0.5, 0.87]], tm: [0.5, 0.5] },
     PHO: [['코터', 0.24, 0.14], ['베이크', 0.24, 0.38], ['노광', 0.72, 0.5], ['PEB', 0.24, 0.62], ['현상', 0.24, 0.86]],
-    CMP: [['P1', 0.36, 0.26], ['P2', 0.78, 0.26], ['P3', 0.78, 0.74], ['세정', 0.36, 0.74]],
+    CMP: [['P1', 0.36, 0.26], ['P2', 0.78, 0.26], ['P3', 0.78, 0.74], ['Clean', 0.36, 0.74]],
     CLN: [['SC1', 0.55, 0.13], ['린스', 0.55, 0.38], ['HF', 0.55, 0.62], ['건조', 0.55, 0.87]]
   };
   function drawInterior(t, now) {
@@ -636,7 +636,7 @@
       for (let j = 0; run && j < n; j++) { const u = pos - j; if (u >= 0.3 && u < nch - 0.3) busy[j % nch] = true; }
       S0.list.forEach(([lab, u, v], i) => {
         const isCh = i >= 2;
-        const p = station(isCh ? '챔버 ' + lab : '로드락', u, v, isCh ? 12 : 7, isCh ? 10 : 6, isCh && busy[i - 2]);
+        const p = station(isCh ? 'Chamber ' + lab : 'Load Lock', u, v, isCh ? 12 : 7, isCh ? 10 : 6, isCh && busy[i - 2]);
         if (isCh) chP.push(p);
       });
       const ll = [P(0.2, 0.32), P(0.2, 0.68)];
@@ -653,14 +653,14 @@
         wafer(p, false);
         if (u < 0.15 || u > nch - 0.15) robot.y = p.y;
       }
-      if (run) info = `웨이퍼 ${Math.min(n, Math.floor(pos) + 1)}/${n} 투입 · 챔버 4개 병렬`;
+      if (run) info = `Wafer ${Math.min(n, Math.floor(pos) + 1)}/${n} 투입 · Chamber 4개 병렬`;
     } else if (g === 'PHO' || g === 'EUV' || g === 'CMP' || g === 'CLN') {
       const list = STATIONS[g === 'EUV' ? 'PHO' : g];
       const S1 = list.length;
       const pos = run ? t.progress * (n + S1) : -1;
       const pts = list.map(([lab, u, v], i) => {
         const big = (g === 'PHO' || g === 'EUV') && i === 2;
-        const label = big ? (g === 'EUV' ? 'EUV 스캐너' : 'ArF 스캐너') : lab;
+        const label = big ? (g === 'EUV' ? 'EUV Scanner' : 'ArF Scanner') : lab;
         let act = false;
         for (let j = 0; run && j < n; j++) { const uu = pos - j - 0.5; if (uu >= i && uu < i + 0.8) act = true; }
         if (g === 'CMP') {
@@ -686,21 +686,21 @@
         wafer(p, (g === 'PHO' || g === 'EUV') && Math.floor(uu - 0.5) === 2);
         if (uu < 0.5 || uu > S1) robot.y = p.y;
       }
-      if (run) info = `웨이퍼 ${Math.min(n, Math.max(1, Math.floor(pos)))}/${n} · ${g === 'CMP' ? '연마 3단 + 세정' : g === 'CLN' ? '배스 4조' : '트랙 ↔ 스캐너 인라인'}`;
+      if (run) info = `Wafer ${Math.min(n, Math.max(1, Math.floor(pos)))}/${n} · ${g === 'CMP' ? 'Polish 3단 + Clean' : g === 'CLN' ? '배스 4조' : 'Track ↔ Scanner 인라인'}`;
     } else if (g === 'DIF') {
       const tube = P(0.55, 0.5);
       const hot = run && t.progress > 0.2 && t.progress < 0.85;
       ctx.fillStyle = hot ? 'rgba(180,88,62,.35)' : '#FFFFFF'; ctx.strokeStyle = '#AEB8C2'; ctx.lineWidth = 0.6;
       ctx.beginPath(); ctx.rect(tube.x - 9, tube.y - 24, 18, 48); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = COL.muted; ctx.font = `500 2.6px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('퍼니스 튜브 (보트)', tube.x, tube.y + 27.5); ctx.textAlign = 'left';
+      ctx.fillStyle = COL.muted; ctx.font = `500 2.6px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('Furnace 튜브 (보트)', tube.x, tube.y + 27.5); ctx.textAlign = 'left';
       if (run) {
         const nb = t.batch ? t.batch.reduce((a, l) => a + l.wafers, 0) : n;
         const loaded = t.progress < 0.2 ? Math.floor(t.progress / 0.2 * nb) : t.progress > 0.85 ? Math.ceil((1 - (t.progress - 0.85) / 0.15) * nb) : nb;
         ctx.fillStyle = wafCol;
         const gap = 42 / Math.max(25, nb);
         for (let k = 0; k < loaded; k++) ctx.fillRect(tube.x - 6, tube.y + 21 - k * gap, 12, Math.min(0.9, gap * 0.6));
-        info = t.progress < 0.2 ? `보트 장입 ${loaded}/${nb}장${t.batch ? ` (${t.batch.length}랏 배치)` : ''}` : t.progress > 0.85 ? `보트 하강·언로드` : `${t.batch ? t.batch.length + '랏 ' : ''}배치 열처리 중 (${Math.round((t.progress - 0.2) / 0.65 * 100)}%)`;
-      } else if (t.batchCap) info = t.buffer.length ? `배치 대기 ${t.buffer.length}/${F.CFG.batchMax}랏` : '배치 퍼니스 — 비어 있음';
+        info = t.progress < 0.2 ? `보트 장입 ${loaded}/${nb}장${t.batch ? ` (${t.batch.length} Lot Batch)` : ''}` : t.progress > 0.85 ? `보트 하강·언로드` : `${t.batch ? t.batch.length + ' Lot ' : ''} Batch 열처리 중 (${Math.round((t.progress - 0.2) / 0.65 * 100)}%)`;
+      } else if (t.batchCap) info = t.buffer.length ? `Batch 대기 ${t.buffer.length}/${F.CFG.batchMax} Lot` : 'Batch Furnace — 비어 있음';
     } else if (g === 'IMP' || g === 'MEA') {
       const plat = station(g === 'IMP' ? '플래튼' : '스테이지', 0.6, 0.5, 18, 18, run);
       if (g === 'IMP') {
@@ -716,13 +716,13 @@
         wafer(p, false);
         if (g === 'MEA' && f >= 0.15 && f <= 0.85) { ctx.fillStyle = COL.sel; ctx.beginPath(); ctx.arc(plat.x + Math.cos(now / 120) * 5, plat.y + Math.sin(now / 170) * 5, 0.9, 0, Math.PI * 2); ctx.fill(); }
         robot.y = p.y;
-        info = `웨이퍼 ${j + 1}/${n}`;
+        info = `Wafer ${j + 1}/${n}`;
       }
     } else if (g === 'SRT') {
       const sj = t.sortJob;
       ctx.fillStyle = COL.muted; ctx.font = `500 3px ${FONT}`;
       const p = P(0.5, 0.5);
-      ctx.textAlign = 'center'; ctx.fillText('소터: 슬롯 단위 웨이퍼 이동', p.x, p.y - 6); ctx.textAlign = 'left';
+      ctx.textAlign = 'center'; ctx.fillText('Sorter: 슬롯 단위 Wafer 이동', p.x, p.y - 6); ctx.textAlign = 'left';
       if (run && sj) {
         const k = sj.type === 'split' ? (lot.splitK || 1) : lot.wafers;
         const moved = Math.floor(t.progress * k);
@@ -732,7 +732,7 @@
         const wp = lerp(from, to, f < 0.5 ? f * 2 : 2 - f * 2);
         wafer(wp, false);
         robot.y = wp.y;
-        info = `${moved}/${k}장 이동 → ${sj.type === 'split' ? '새 FOUP' : '모 랏 FOUP'}`;
+        info = `${moved}/${k}장 이동 → ${sj.type === 'split' ? '새 FOUP' : 'Mother Lot FOUP'}`;
       }
     }
     // EFEM 로봇
@@ -785,16 +785,16 @@
     let text = '';
     if (h.kind === 'tool') {
       const t = h.ref, g = G[t.group];
-      const q = t.ports.map(p => p.lot ? p.lot.id : p.reserved ? '예약:' + p.reserved : '빈 포트').join(' / ');
+      const q = t.ports.map(p => p.lot ? p.lot.id : p.reserved ? '예약:' + p.reserved : '빈 Port').join(' / ');
       text = `${t.id}  ${g.name}\nE10 ${t.state} — ${STATE_KO[t.state]}${t.pendingDown ? ' (정지 예정)' : ''}\n` +
         (t.cur ? `처리 중 ${t.cur.id} · ${F.curStep(t.cur).name} ${(t.progress * 100).toFixed(0)}%\n` : '') +
-        `로드포트 ${q}\n` +
-        (t.batchCap ? `배치 퍼니스 — 내부 버퍼 ${t.buffer.map(l => l.id).join(', ') || '없음'}${t.batch ? ` · 처리 중 ${t.batch.length}랏` : ''}\n` : t.group === 'DIF' ? '낱장 RTA\n' : '') +
-        (t.reticles ? `레티클 ${t.reticles.map(k => (k === t.reticle ? '●' : '') + 'R-' + k.toUpperCase()).join(' ') || '없음'}\n` : '') +
-        `가동률 ${(t.prdTime / Math.max(1, t.upTime) * 100).toFixed(0)}% · 처리 ${t.moves}랏\n클릭: 공정 상세`;
+        `Load Port ${q}\n` +
+        (t.batchCap ? `Batch Furnace — 내부 버퍼 ${t.buffer.map(l => l.id).join(', ') || '없음'}${t.batch ? ` · 처리 중 ${t.batch.length} Lot` : ''}\n` : t.group === 'DIF' ? '낱장 RTA\n' : '') +
+        (t.reticles ? `Reticle ${t.reticles.map(k => (k === t.reticle ? '●' : '') + 'R-' + k.toUpperCase()).join(' ') || '없음'}\n` : '') +
+        `가동률 ${(t.prdTime / Math.max(1, t.upTime) * 100).toFixed(0)}% · 처리 ${t.moves} Lot\n클릭: 공정 상세`;
     } else if (h.kind === 'lot') {
       const l = h.ref, st = F.curStep(l);
-      text = `${l.id} ${l.product}${l.prio === 'hot' ? ' · 핫랏' : ''}${l.hold ? ' · 홀드' : ''}\n${st ? `다음 ${l.idx + 1}/${l.route.length} ${st.name}` : '팹 아웃'}\n클릭하면 추적합니다`;
+      text = `${l.id} ${l.product}${l.prio === 'hot' ? ' · Hot Lot' : ''}${l.hold ? ' · Hold' : ''}\n${st ? `다음 ${l.idx + 1}/${l.route.length} ${st.name}` : 'Fab Out'}\n클릭하면 추적합니다`;
     } else if (h.kind === 'veh') {
       const v = h.ref;
       const ko = { idle: '빈 차 순환', toSrc: '픽업하러 이동', toDst: '운반 중', };

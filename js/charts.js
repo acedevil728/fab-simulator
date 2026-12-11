@@ -17,21 +17,21 @@
 
   // ================= CIM 구성도 =================
   const NODES = {
-    YMS: { x: 0.14, y: 0.07, name: 'YMS', ko: '수율 관리', desc: 'WAT·계측·결함 이력을 묶어 랏의 수율을 예측합니다.' },
-    MES: { x: 0.5, y: 0.07, name: 'MES', ko: '생산 실행', desc: '랏 이력, 라우트, TrackIn/TrackOut, 홀드와 스텝 삽입을 관리하는 중심 시스템입니다.', big: true },
-    ENG: { x: 0.86, y: 0.07, name: 'OCAP', ko: '엔지니어 판정', desc: 'SPC·FDC 이상 시 홀드된 랏을 리워크, 스크랩, 진행 중 하나로 판정합니다.' },
-    RTD: { x: 0.12, y: 0.27, name: 'RTD', ko: '디스패칭', desc: '빈 로드포트에 어떤 랏을 넣을지, 랏을 어느 장비로 보낼지 점수로 정합니다. FDC 경고·PM 임박 장비는 피합니다.' },
-    RMS: { x: 0.37, y: 0.27, name: 'RMS', ko: '레시피 관리', desc: '승인된 레시피 버전과 체크섬을 확인하고, R2R이 정한 파라미터를 덮어써 장비에 내려보냅니다.' },
-    SPC: { x: 0.63, y: 0.27, name: 'SPC', ko: '통계 공정 관리', desc: '계측값을 관리도에 찍고 관리한계 이탈(OOC)과 WECO 규칙 위반을 판정합니다.' },
-    PMS: { x: 0.88, y: 0.27, name: 'PMS', ko: 'PM 관리', desc: '장비별 처리 웨이퍼 수를 세어 예방 정비 시점을 잡습니다.' },
-    R2R: { x: 0.25, y: 0.5, name: 'R2R', ko: '런투런 제어', desc: 'EWMA로 장비 오프셋을 추정해 랏마다 노광량·식각 시간·연마 시간을 보정합니다. 앞 공정 값으로 피드포워드도 합니다.' },
-    VM: { x: 0.52, y: 0.5, name: 'VM', ko: '가상 계측', desc: 'FDC 센서 요약값으로 두께·깊이·CD를 예측해 실측 없이 R2R에 넘깁니다. 예측이 관리선 근처면 실측을 요청합니다.' },
-    APC: { x: 0.385, y: 0.415, name: 'APC', ko: '', desc: 'R2R과 VM, 동적 샘플링(계측할 랏 고르기)을 묶은 공정 제어 프레임워크입니다.', frame: true },
-    FDC: { x: 0.84, y: 0.5, name: 'FDC', ko: '이상 감지·분류', desc: '장비 센서 트레이스를 웨이퍼마다 요약해 경고·알람 한계를 보고, 이상 원인을 분류해 인터락을 겁니다.' },
-    MCS: { x: 0.14, y: 0.72, name: 'MCS', ko: '반송 관리', desc: '출발지·목적지 반송 명령과 스토커 입출고를 관리합니다.' },
+    YMS: { x: 0.14, y: 0.07, name: 'YMS', ko: 'Yield 관리', desc: 'WAT·Metrology·Defect 이력을 묶어 Lot의 Yield를 예측합니다.' },
+    MES: { x: 0.5, y: 0.07, name: '생산실행', ko: 'Lot 이력·Route', desc: 'MES의 중심 모듈입니다. Lot 이력과 Route, TrackIn/TrackOut, Hold, Rework·Split 같은 Step 삽입을 관리합니다. MES는 이 모듈 하나가 아니라 이 구성도의 RTD·RMS·APC·SPC·FDC·PMS·YMS 등을 묶은 이름입니다.', big: true },
+    ENG: { x: 0.86, y: 0.07, name: 'OCAP', ko: '엔지니어 판정', desc: 'SPC·FDC 이상 시 Hold된 Lot을 Rework, Scrap, 진행 중 하나로 판정합니다.' },
+    RTD: { x: 0.12, y: 0.27, name: 'RTD', ko: 'Dispatching', desc: '빈 Load Port에 어떤 Lot을 넣을지, Lot을 어느 장비로 보낼지 점수로 정합니다. FDC 경고·PM 임박 장비는 피합니다.' },
+    RMS: { x: 0.37, y: 0.27, name: 'RMS', ko: 'Recipe 관리', desc: '승인된 Recipe 버전과 체크섬을 확인하고, R2R이 정한 파라미터를 덮어써 장비에 내려보냅니다.' },
+    SPC: { x: 0.63, y: 0.27, name: 'SPC', ko: '통계 공정 관리', desc: '측정값을 관리도에 찍고 관리한계 이탈(OOC)과 WECO 규칙 위반을 판정합니다.' },
+    PMS: { x: 0.88, y: 0.27, name: 'PMS', ko: 'PM 관리', desc: '장비별 처리 Wafer 수를 세어 예방 정비 시점을 잡습니다.' },
+    R2R: { x: 0.25, y: 0.5, name: 'R2R', ko: '런투런 제어', desc: 'EWMA로 장비 오프셋을 추정해 Lot마다 노광량·Etch 시간·Polish 시간을 보정합니다. 앞 공정 값으로 피드포워드도 합니다.' },
+    VM: { x: 0.52, y: 0.5, name: 'VM', ko: 'Virtual Metrology', desc: 'FDC 센서 요약값으로 두께·깊이·CD를 예측해 실측 없이 R2R에 넘깁니다. 예측이 관리선 근처면 실측을 요청합니다.' },
+    APC: { x: 0.385, y: 0.415, name: 'APC', ko: '', desc: 'R2R과 VM, 동적 샘플링(측정할 Lot 고르기)을 묶은 공정 제어 프레임워크입니다.', frame: true },
+    FDC: { x: 0.84, y: 0.5, name: 'FDC', ko: '이상 감지·분류', desc: '장비 센서 트레이스를 Wafer마다 요약해 경고·알람 한계를 보고, 이상 원인을 분류해 Interlock을 겁니다.' },
+    MCS: { x: 0.14, y: 0.72, name: 'MCS', ko: '반송 관리', desc: '출발지·목적지 반송 명령과 Stocker 입출고를 관리합니다.' },
     EAP: { x: 0.56, y: 0.72, name: 'EAP', ko: '장비 자동화', desc: 'SECS/GEM으로 장비와 통신합니다: 캐리어 확인, 잡 생성, 이벤트·트레이스 수집, 정지 명령.' },
-    OCS: { x: 0.14, y: 0.92, name: 'OCS', ko: 'OHT 제어', desc: 'OHT를 배정하고 주행·합류를 제어합니다. 포트에서는 E84 핸드오프를 합니다.' },
-    EQ: { x: 0.56, y: 0.92, name: '장비', ko: '42대', desc: '공정 장비. 로드포트, 챔버, 센서.' }
+    OCS: { x: 0.14, y: 0.92, name: 'OCS', ko: 'OHT 제어', desc: 'OHT를 배정하고 주행·합류를 제어합니다. Port에서는 E84 핸드오프를 합니다.' },
+    EQ: { x: 0.56, y: 0.92, name: 'EQP', ko: '장비 50대', desc: '공정 장비. Load Port, Chamber, 센서.' }
   };
   const EDGES = [['MES', 'YMS'], ['MES', 'ENG'], ['MES', 'RTD'], ['MES', 'RMS'], ['MES', 'SPC'], ['MES', 'PMS'], ['MES', 'APC'], ['MES', 'MCS'], ['MES', 'EAP'],
     ['RMS', 'EAP'], ['R2R', 'RMS'], ['VM', 'R2R'], ['FDC', 'VM'], ['FDC', 'EAP'], ['FDC', 'MES'], ['SPC', 'ENG'], ['SPC', 'R2R'], ['PMS', 'EAP'],
@@ -87,7 +87,8 @@
     Object.keys(NODES).forEach(n => {
       const d = NODES[n]; if (d.frame) return;
       const p = nodePos(n, W, H);
-      const w = d.big ? 92 : 70, h = 34;
+      c.font = `500 9.5px ${FONT}`;
+      const w = Math.max(d.big ? 92 : 70, c.measureText(d.ko).width + 12), h = 34;
       const g = glow[n] || 0;
       glow[n] = Math.max(0, g - dt * 1.4);
       c.fillStyle = n === sel ? '#EAF0FD' : '#FFFFFF';
@@ -148,16 +149,16 @@
     const f = t.fdc;
     const { x: c, W, H } = fitCanvas(cv);
     const cap = document.getElementById('fdc-cap');
-    const status = t.state === 'UDT' ? '인터락 · 수리 중' : f.warned ? '경고 — 추세 감시' : f.fault && f.fault.level > 0.6 ? '변동 증가' : '정상';
-    cap.textContent = `${t.id} ${sd.name} (${sd.unit}) · ${f.lot || '—'} 웨이퍼 ${Math.max(0, f.wIdx + 1)} · ${status}`;
+    const status = t.state === 'UDT' ? 'Interlock · 수리 중' : f.warned ? '경고 — 추세 감시' : f.fault && f.fault.level > 0.6 ? '변동 증가' : '정상';
+    cap.textContent = `${t.id} ${sd.name} (${sd.unit}) · ${f.lot || '—'} Wafer ${Math.max(0, f.wIdx + 1)} · ${status}`;
     const tw = W * 0.58, sx = tw + 18, sw = W - sx - 6;
     const lo = Math.min(base, sd.nom - sd.tol * 2.2), hi = Math.max(base, sd.nom + sd.tol * 2.2);
     const py = v => 8 + (1 - (v - lo) / (hi - lo)) * (H - 26);
     const px = p => 34 + p * (tw - 40);
     // 축
     c.font = `500 9.5px ${FONT}`; c.fillStyle = '#8C98A4';
-    c.fillText('트레이스 (웨이퍼 1장)', 34, H - 4);
-    c.fillText('웨이퍼별 평균', sx, H - 4);
+    c.fillText('트레이스 (Wafer 1장)', 34, H - 4);
+    c.fillText('Wafer별 평균', sx, H - 4);
     // 한계 밴드 (안정 구간에서만)
     const band = (k, col) => {
       c.fillStyle = col;
@@ -309,7 +310,7 @@
 
   // ================= 선택 상자 =================
   function fillSelect(el, ids, names) {
-    el.innerHTML = `<option value="auto">선택 랏 기준 자동</option>` + ids.map(id => `<option value="${id}">${names(id)}</option>`).join('');
+    el.innerHTML = `<option value="auto">선택 Lot 기준 자동</option>` + ids.map(id => `<option value="${id}">${names(id)}</option>`).join('');
   }
   const selR = document.getElementById('sel-r2r'), selS = document.getElementById('sel-spc');
   if (selR) fillSelect(selR, Object.keys(F.CTL), id => `${F.CTL[id].name} (${F.CTL[id].meas === 'VM' ? 'VM' : '실측'})`);

@@ -1,5 +1,5 @@
 /* CIM 모듈: RMS · R2R · VM · APC(샘플링) · SPC · FDC · PMS · YMS
-   sim.js가 TrackIn / 웨이퍼 처리 / 공정 종료 / 계측 시점에 이 모듈들을 부른다. */
+   sim.js가 TrackIn / Wafer 처리 / 공정 종료 / Metrology 시점에 이 모듈들을 부른다. */
 (function (F) {
   const S = F.S, L = F.L, log = F.log;
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -46,19 +46,19 @@
     lot.ppid = ppid;
     let delay = 0;
     if (Math.random() < 0.02) {
-      log('RMS', `${t.id} 레시피 바디 불일치 (S7F25 업로드 비교, 체크섬 다름) → 골든 레시피 ${ppid} v${ver} 재다운로드 S7F23`, lot, 'warn');
+      log('RMS', `${t.id} Recipe 바디 불일치 (S7F25 업로드 비교, 체크섬 다름) → 골든 Recipe ${ppid} v${ver} 재다운로드 S7F23`, lot, 'warn');
       delay = 0.8;
     } else {
-      log('RMS', `PPID ${ppid} v${ver} 승인본 확인 · ${t.id} 장비 레시피와 체크섬 일치`, lot);
+      log('RMS', `PPID ${ppid} v${ver} 승인본 확인 · ${t.id} 장비 Recipe와 체크섬 일치`, lot);
     }
     if (st.ctl && !FL.r2r) {
       const d = F.CTL[st.ctl];
       lot.run = { id: st.ctl, u: d.u0, est: d.cNom, ff: 0, tool: t.id };
-      log('R2R', `${d.name}: R2R 꺼짐 — 고정 레시피 ${d.knob} ${d.u0} ${d.ku}`, lot);
+      log('R2R', `${d.name}: R2R 꺼짐 — 고정 Recipe ${d.knob} ${d.u0} ${d.ku}`, lot);
       log('EAP', `${t.id} S2F41 PP-SELECT ${ppid} → HCACK 0`, lot);
     } else if (st.ctl) {
       const r = r2rSet(t, lot, st.ctl);
-      log('RMS', `레시피 파라미터 오버라이드 ${F.CTL[st.ctl].knob}=${fx(r.u, 2)} ${F.CTL[st.ctl].ku} (R2R 지시) → EAP S2F41 PP-SELECT`, lot);
+      log('RMS', `Recipe 파라미터 오버라이드 ${F.CTL[st.ctl].knob}=${fx(r.u, 2)} ${F.CTL[st.ctl].ku} (R2R 지시) → EAP S2F41 PP-SELECT`, lot);
     } else {
       log('EAP', `${t.id} S2F41 PP-SELECT ${ppid} → HCACK 0`, lot);
     }
@@ -108,7 +108,7 @@
     t.wafersPM += lot.wafers;
     if (t.wafersPM >= t.pmLimit && !t.pendingDown) {
       t.pendingDown = 'SDT';
-      log('PMS', `${t.id} PM 도래 ${t.wafersPM}/${t.pmLimit}장 → 현재 랏 후 PM 예약 (MES에 장비 상태 변경 통보)`, null, 'warn');
+      log('PMS', `${t.id} PM 도래 ${t.wafersPM}/${t.pmLimit}장 → 현재 Lot 후 PM 예약 (생산실행에 장비 상태 변경 통보)`, null, 'warn');
     } else if (t.wafersPM >= t.pmLimit * 0.9 && !t.pmWarned) {
       t.pmWarned = true;
       log('PMS', `${t.id} PM 임박 ${Math.round(t.wafersPM / t.pmLimit * 100)}% — RTD에 우선순위 하향 요청`, null);
@@ -137,14 +137,14 @@
       log('VM', `${t.id} FDC 요약 변수 ${3 + Math.floor(Math.random() * 6)}개 → ${d.out} 예측 ${fx(yv, digits(d))}${d.ou} (모델 R² ${r2.toFixed(2)})`, lot);
       r2rUpdate(id, t.id, lot, yv, true);
       if (Math.abs(yv - d.target) > d.spec * 0.85) {
-        log('APC', `VM 경보: ${d.out} ${fx(yv, digits(d))}${d.ou}가 관리선 근처 → 실측 계측 스텝 추가 지시`, lot, 'warn');
+        log('APC', `VM 경보: ${d.out} ${fx(yv, digits(d))}${d.ou}가 관리선 근처 → 실측 Metrology Step 추가 지시`, lot, 'warn');
         out.insert = {
           group: 'MEA', name: `추가 실측: ${d.out}`, detail: 'VM 경보로 APC가 실측을 지시', cat: 'meas', real: '20분',
           rework: true, no: null, measures: id, extra: true
         };
       }
     } else {
-      log('APC', `${d.out} 실측 대기 — 다음 계측 결과로 R2R 피드백 예정`, lot);
+      log('APC', `${d.out} 실측 대기 — 다음 Metrology 결과로 R2R 피드백 예정`, lot);
     }
     histPush(id, entry);
     lot.lastEntry = entry;
@@ -166,12 +166,12 @@
     else if (Math.random() < st.sample) why = `${Math.round(st.sample * 100)}% 샘플링 대상`;
     if (why) {
       st.sampled = 'measure';
-      log('APC', `${st.name}: 계측 수행 (${why})`, lot);
+      log('APC', `${st.name}: Metrology 수행 (${why})`, lot);
       return false;
     }
     st.sampled = 'skip';
-    log('APC', `${st.name}: 샘플링 제외 — 최근 결과 안정, 계측 생략`, lot);
-    log('MES', `${st.name} 스킵 처리 → 다음 스텝으로 이동`, lot);
+    log('APC', `${st.name}: 샘플링 제외 — 최근 결과 안정, Metrology 생략`, lot);
+    log('MES', `${st.name} 스킵 처리 → 다음 Step으로 이동`, lot);
     return true;
   };
 
@@ -203,12 +203,12 @@
       if (h) { h.y = m; h.vm = false; h.ooc = ooc; }
       if (ooc && !st.rwTo) return { ooc, reason: `${d.out} OOC ${fx(m, dg)}${d.ou} (실측)`, note: `${d.out} 편차 확인 — 후속 공정 R2R 피드포워드로 보정하고 진행` };
       if (!ooc) return { ooc };
-      // 웨이퍼별 측정: 이탈 정도가 작으면 일부 웨이퍼만 이탈 → 분할 리워크
+      // Wafer별 측정: 이탈 정도가 작으면 일부 Wafer만 이탈 → Split Rework
       const n = lot.wafers;
       const big = Math.abs(m - d.target) > d.spec * 1.6;
       const k = big ? Math.ceil(n * rnd(0.55, 0.9)) : Math.max(1, Math.min(n - 1, Math.round(rnd(2, 8))));
       const split = !big && n >= 6 && k <= n * 0.4;
-      log('SPC', `웨이퍼별 결과: ${n}장 중 ${k}장 이탈 (${pickSlots(n, k)}) → ${split ? '분할 리워크 후보' : '랏 전체 리워크 후보'}`, lot, 'warn');
+      log('SPC', `Wafer별 결과: ${n}장 중 ${k}장 이탈 (${pickSlots(n, k)}) → ${split ? 'Split Rework 후보' : 'Lot 전체 Rework 후보'}`, lot, 'warn');
       return { ooc, k, split, reason: `${d.name} ${d.out} ${fx(m, dg)}${d.ou} 관리한계 이탈` };
     }
     if (id === 'DEFECT') {
@@ -218,8 +218,8 @@
       const ooc = n > sd.ucl;
       lot.defects = n;
       spcAdd(id, { t: S.t, v: n, lot: lot.id, tool: tm.id, ooc });
-      log('SPC', `결함 수 c-차트 ${n}개/웨이퍼 (UCL ${sd.ucl}) → ${ooc ? 'OOC' : '정상'}`, lot, ooc ? 'alarm' : 'info');
-      return { ooc, reason: `결함 수 ${n}개 — UCL ${sd.ucl} 초과` };
+      log('SPC', `Defect 수 c-차트 ${n}개/Wafer (UCL ${sd.ucl}) → ${ooc ? 'OOC' : '정상'}`, lot, ooc ? 'alarm' : 'info');
+      return { ooc, reason: `Defect 수 ${n}개 — UCL ${sd.ucl} 초과` };
     }
     if (id === 'WAT-VTH') {
       const sd = F.SPCDEF['WAT-VTH'];
@@ -229,8 +229,8 @@
       const ooc = Math.abs(vth - sd.target) > sd.spec;
       lot.vth = vth;
       spcAdd(id, { t: S.t, v: vth, lot: lot.id, tool: tm.id, ooc });
-      log('SPC', `WAT Vth ${vth.toFixed(3)}V (게이트 길이 ${ecd.toFixed(1)}nm, HfO₂ ${hk.toFixed(2)}nm 영향) → ${ooc ? 'OOC' : '정상'}`, lot, ooc ? 'alarm' : 'info');
-      // YMS: 수율 예측 — 모든 제어 변수의 목표 이탈, 결함, FDC 미검출 이상, 리워크를 반영
+      log('SPC', `WAT Vth ${vth.toFixed(3)}V (Gate 길이 ${ecd.toFixed(1)}nm, HfO₂ ${hk.toFixed(2)}nm 영향) → ${ooc ? 'OOC' : '정상'}`, lot, ooc ? 'alarm' : 'info');
+      // YMS: Yield 예측 — 모든 제어 변수의 목표 이탈, Defect, FDC 미검출 이상, Rework를 반영
       let y = 0.95;
       Object.keys(F.CTL).forEach(k => {
         const v = lot.vals[k]; if (!v) return;
@@ -239,7 +239,7 @@
       });
       y -= 0.002 * (lot.defects || 6) + 0.004 * lot.reworks + 0.25 * Math.abs(vth - sd.target) + 0.5 * (lot.excursion || 0);
       lot.predYield = Math.max(0.6, Math.min(0.97, y));
-      log('YMS', `WAT·계측 이력 결합 → 예측 EDS 수율 ${(lot.predYield * 100).toFixed(1)}% (리워크 ${lot.reworks}회, 결함 ${lot.defects || '미측정'})`, lot);
+      log('YMS', `WAT·Metrology 이력 결합 → 예측 EDS Yield ${(lot.predYield * 100).toFixed(1)}% (Rework ${lot.reworks}회, Defect ${lot.defects || '미측정'})`, lot);
       return { ooc, reason: `WAT Vth ${vth.toFixed(3)}V 규격 이탈`, note: 'Vth 편차 — 속도 등급 하향 조건으로 출하 진행' };
     }
     return null;
@@ -266,7 +266,7 @@
   }
   C.waferTick = function (t, lot) {
     const f = t.fdc, sd = F.SENSORS[t.group];
-    // 결함 발생 (조용히 시작해서 점점 커진다)
+    // Defect 발생 (조용히 시작해서 점점 커진다)
     if (!f.fault && S.t >= t.nextFault) {
       f.fault = { level: 0.1, rate: rnd(0.07, 0.16), cls: pick(F.FAULTS[t.group]), sign: Math.random() < 0.5 ? -1 : 1 };
       t.nextFault = Infinity;
@@ -296,7 +296,7 @@
     const lvl = dev > 1.6 ? 'alarm' : dev > 1 ? 'warn' : 'ok';
     f.sum.push({ v: m, lot: lot.id, w: f.wIdx + 1, lvl: FL.fdc ? lvl : 'off' });
     if (!FL.fdc) {
-      // FDC가 없으면 이상이 감지되지 않고 웨이퍼가 그대로 흘러간다
+      // FDC가 없으면 이상이 감지되지 않고 Wafer가 그대로 흘러간다
       if (dev > 1) lot.excursion = (lot.excursion || 0) + 0.004 * dev;
       if (f.sum.length > 90) f.sum.shift();
       f.prev.unshift(f.trace); if (f.prev.length > 5) f.prev.pop();
@@ -311,7 +311,7 @@
     if (lvl === 'warn' && !f.warned) {
       f.warned = true;
       f.warnW = f.wIdx + 1;
-      log('FDC', `${t.id} ${sd.name} 웨이퍼 ${f.wIdx + 1} 평균 ${m.toFixed(2)}${sd.unit} — 경고 한계(${(sd.nom - sd.tol).toFixed(2)}~${(sd.nom + sd.tol).toFixed(2)}) 초과, 추세 감시`, lot, 'warn');
+      log('FDC', `${t.id} ${sd.name} Wafer ${f.wIdx + 1} 평균 ${m.toFixed(2)}${sd.unit} — 경고 한계(${(sd.nom - sd.tol).toFixed(2)}~${(sd.nom + sd.tol).toFixed(2)}) 초과, 추세 감시`, lot, 'warn');
     }
     return null;
   }
@@ -334,7 +334,7 @@
     const ids = Object.keys(t.cTrue);
     ids.forEach(id => { t.cTrue[id] += gauss() * 2 * F.CTL[id].sigma; t.justPM[id] = true; });
     log('PMS', `${t.id} PM 완료 — 소모품 교체, 카운터 리셋, 시즈닝 통과`, null);
-    if (ids.length) log('APC', `${t.id} PM 후 첫 랏: ${ids.map(i => F.CTL[i].name).join(', ')} R2R 가중치 λ 0.35 → 0.7 (빠른 재학습)`, null);
+    if (ids.length) log('APC', `${t.id} PM 후 첫 Lot: ${ids.map(i => F.CTL[i].name).join(', ')} R2R 가중치 λ 0.35 → 0.7 (빠른 재학습)`, null);
   };
 
   C.SENSOR_BASE = BASE;

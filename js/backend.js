@@ -1,4 +1,4 @@
-/* 팹 아웃 이후: EDS → 백그라인딩 → 다이싱 → 플립칩 → 몰딩·볼 → 최종 테스트 → 칩 */
+/* Fab Out 이후: EDS → 백그라인딩 → 다이싱 → 플립칩 → 몰딩·볼 → 최종 테스트 → 칩 */
 (function (F) {
   const dlg = document.getElementById('dlg-back');
   const canvas = document.getElementById('back');
@@ -7,13 +7,13 @@
   const FONT = '"IBM Plex Sans KR", "Malgun Gothic", sans-serif';
 
   const STAGES = [
-    { name: 'EDS 프로브 테스트', sub: '칩마다 전기 검사', dur: 9, cap: '프로브 카드의 바늘이 각 다이의 패드에 닿아 전원과 신호를 넣습니다. 누설 전류, 기능, 속도를 판정해 빈(bin)으로 나누고 웨이퍼 맵을 MES에 올립니다. 메모리라면 여기서 여분 셀로 레이저 리페어를 합니다.' },
-    { name: '백그라인딩', sub: '웨이퍼 뒷면 연마', dur: 5, cap: '보호 테이프를 앞면에 붙이고 뒷면을 갈아 775µm 웨이퍼를 패키지에 맞는 두께로 얇게 만듭니다.' },
-    { name: '다이싱', sub: '칩 단위로 절단', dur: 6, cap: '웨이퍼를 링 프레임의 다이싱 테이프에 붙인 뒤 블레이드(또는 레이저)로 스크라이브 라인을 따라 자릅니다. EDS 불량 다이는 맵 정보로 건너뜁니다.' },
-    { name: '플립칩 본딩', sub: '범프를 기판에 접합', dur: 6, cap: '양품 다이만 집어 뒤집은 뒤 솔더 범프를 패키지 기판 패드에 맞춰 올리고 리플로우로 접합합니다.' },
-    { name: '언더필·몰딩·볼 부착', sub: '보호하고 외부 단자 형성', dur: 7, cap: '범프 사이를 언더필로 채워 응력을 흡수하고, 몰드 컴파운드로 덮은 뒤 기판 아래에 솔더볼(BGA)을 붙입니다. 레이저로 제품명과 랏 번호를 마킹합니다.' },
-    { name: '번인·최종 테스트', sub: '패키지 단위 선별', dur: 6, cap: '고온·고전압으로 초기 불량을 걸러내는 번인 후, 테스트 핸들러가 패키지를 소켓에 꽂아 최종 전기 검사와 속도 등급을 매깁니다.' },
-    { name: '완성된 칩', sub: '출하', dur: 1e9, cap: '' }
+    { name: 'EDS Probe Test', sub: '칩마다 전기 검사', dur: 9, cap: '프로브 카드의 바늘이 각 다이의 패드에 닿아 전원과 신호를 넣습니다. 누설 전류, 기능, 속도를 판정해 빈(bin)으로 나누고 Wafer 맵을 MES에 올립니다. 메모리라면 여기서 여분 셀로 레이저 리페어를 합니다.' },
+    { name: 'Back Grinding', sub: 'Wafer 뒷면 Polish', dur: 5, cap: '보호 테이프를 앞면에 붙이고 뒷면을 갈아 775µm Wafer를 패키지에 맞는 두께로 얇게 만듭니다.' },
+    { name: 'Dicing', sub: '칩 단위로 절단', dur: 6, cap: 'Wafer를 링 프레임의 다이싱 테이프에 붙인 뒤 블레이드(또는 레이저)로 스크라이브 라인을 따라 자릅니다. EDS 불량 다이는 맵 정보로 건너뜁니다.' },
+    { name: 'Flip Chip Bonding', sub: '범프를 기판에 접합', dur: 6, cap: '양품 다이만 집어 뒤집은 뒤 솔더 범프를 패키지 기판 패드에 맞춰 올리고 리플로우로 접합합니다.' },
+    { name: 'Underfill·Molding·Ball Attach', sub: '보호하고 외부 단자 형성', dur: 7, cap: '범프 사이를 언더필로 채워 응력을 흡수하고, 몰드 컴파운드로 덮은 뒤 기판 아래에 솔더볼(BGA)을 붙입니다. 레이저로 제품명과 Lot 번호를 마킹합니다.' },
+    { name: 'Burn-in·Final Test', sub: '패키지 단위 선별', dur: 6, cap: '고온·고전압으로 초기 불량을 걸러내는 번인 후, 테스트 핸들러가 패키지를 소켓에 꽂아 최종 전기 검사와 속도 등급을 매깁니다.' },
+    { name: 'Finished Chip', sub: '출하', dur: 1e9, cap: '' }
   ];
 
   let lot = null, stage = 0, st = 0, data = null, running = false, last = 0;
@@ -69,7 +69,7 @@
     document.getElementById('back-title').textContent = `${l.id} 후공정`;
     const tat = l.endT - l.startT;
     document.getElementById('back-sub').textContent =
-      `${l.product} · 웨이퍼 ${l.wafers}장 · 팹 안에서 장비 ${l.trace.length}회 방문 · 리워크 ${l.reworks}회 · 시뮬 TAT ${Math.floor(tat / 60)}분 ${Math.floor(tat % 60)}초`;
+      `${l.product} · Wafer ${l.wafers}장 · Fab 안에서 장비 ${l.trace.length}회 방문 · Rework ${l.reworks}회 · 시뮬 TAT ${Math.floor(tat / 60)}분 ${Math.floor(tat % 60)}초`;
     renderSteps();
     if (!dlg.open) dlg.showModal();
     resize();
@@ -166,10 +166,10 @@
     // 통계
     const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 7: 0 };
     d.dies.slice(0, tested).forEach(x => counts[x.bin]++);
-    T(13, 600); ctx.fillText('웨이퍼 #1 맵', 480, 70);
+    T(13, 600); ctx.fillText('Wafer #1 맵', 480, 70);
     T(12, 400, '#5D6A77'); ctx.fillText(`다이 ${d.dies.length}개 중 ${tested}개 검사`, 480, 92);
     T(40, 700); ctx.fillText(tested ? (counts[1] / tested * 100).toFixed(1) + '%' : '—', 480, 148);
-    T(12, 400, '#5D6A77'); ctx.fillText('EDS 수율', 480, 168);
+    T(12, 400, '#5D6A77'); ctx.fillText('EDS Yield', 480, 168);
     let y = 205;
     Object.keys(BIN).forEach(b => {
       ctx.fillStyle = BIN[b][0]; ctx.fillRect(480, y - 10, 12, 12);
@@ -178,17 +178,17 @@
       y += 24;
     });
     T(12, 400, '#5D6A77');
-    ctx.fillText(`랏 전체 ${d.wafers}장 × ${d.dies.length} 다이 = ${d.wafers * d.dies.length} 다이를 같은 방식으로 검사`, 480, y + 16);
+    ctx.fillText(`Lot 전체 ${d.wafers}장 × ${d.dies.length} 다이 = ${d.wafers * d.dies.length} 다이를 같은 방식으로 검사`, 480, y + 16);
   }
 
   function grind(p, now) {
     const th = 120 - ease(p) * 104;
     const x0 = 160, w = 580, y0 = 300;
-    // 테이프 + 웨이퍼 (뒤집힌 상태)
+    // 테이프 + Wafer (뒤집힌 상태)
     ctx.fillStyle = '#9DB7C6'; ctx.fillRect(x0, y0, w, 8);
     ctx.fillStyle = '#AEB8C2'; ctx.fillRect(x0, y0 - th, w, th);
     ctx.fillStyle = '#5E6B78'; ctx.fillRect(x0, y0 - 6, w, 6);
-    // 연마 휠
+    // Polish 휠
     const wx = x0 + 60 + ((Math.sin(now / 600) + 1) / 2) * (w - 120);
     ctx.fillStyle = '#6B7685';
     ctx.fillRect(wx - 70, y0 - th - 36, 140, 30);
@@ -197,7 +197,7 @@
     ctx.fillStyle = '#C9D1D8'; ctx.fillRect(wx - 6, y0 - th - 90, 12, 54);
     T(14, 600); ctx.fillText(`두께 ${Math.round(775 - ease(p) * 675)} µm`, x0, 120);
     T(12, 400, '#5D6A77');
-    ctx.fillText('위: 연마 휠  ·  회색: 실리콘(뒷면)  ·  짙은 층: 회로가 있는 앞면  ·  아래: 보호 테이프', x0, 360);
+    ctx.fillText('위: Polish 휠  ·  회색: 실리콘(뒷면)  ·  짙은 층: 회로가 있는 앞면  ·  아래: 보호 테이프', x0, 360);
   }
 
   function dice(p) {
@@ -380,12 +380,12 @@
 
     // 요약
     const rows = [
-      ['투입 웨이퍼', `${d.wafers}장`],
-      ['웨이퍼당 다이', `${d.dies.length}개`],
-      ['EDS 수율', `${(d.edsYield * 100).toFixed(1)}%`],
+      ['투입 Wafer', `${d.wafers}장`],
+      ['Wafer당 다이', `${d.dies.length}개`],
+      ['EDS Yield', `${(d.edsYield * 100).toFixed(1)}%`],
       ['패키지 투입', `${d.goodDies.toLocaleString()}개`],
       ['최종 양품', `${d.ftGood.toLocaleString()}개`],
-      ['팹 안 장비 방문', `${lot.trace.length}회 (리워크 ${lot.reworks})`]
+      ['Fab 안 장비 방문', `${lot.trace.length}회 (Rework ${lot.reworks})`]
     ];
     rows.forEach(([k, val], i) => {
       const x = 380 + (i % 3) * 170, y = 390 + Math.floor(i / 3) * 40;

@@ -1,4 +1,4 @@
-/* 팹 평면 배치: OHT 레일 그래프, 베이, 장비, 로드포트, 스토커 */
+/* Fab 평면 배치: OHT 레일 그래프, 베이, 장비, Load Port, Stocker */
 (function (F) {
   const W = 1600, H = 920;
   const SPINE_TOP = 420, SPINE_BOT = 500, X0 = 70, X1 = 1530;
@@ -65,7 +65,7 @@
   CROSS_DOWN.forEach(x => edge(node(x, SPINE_TOP), node(x, SPINE_BOT), 'cross'));
   CROSS_UP.forEach(x => edge(node(x, SPINE_BOT), node(x, SPINE_TOP), 'cross'));
 
-  // 포트 생성
+  // Port 생성
   function addPort(id, edgeId, offset, owner, kind) {
     const e = L.edges[edgeId], A = L.nodes[e.from];
     const p = {
@@ -107,7 +107,7 @@
         ports: [], state: 'SBY', cur: null, phase: null, phaseT: 0, progress: 0,
         downUntil: 0, pendingDown: null, prdTime: 0, upTime: 0, moves: 0, nextFail: 0
       };
-      // 포트: 레일 바로 아래
+      // Port: 레일 바로 아래
       const laneX = left ? bx + 96 : bx + 196;
       for (let p = 0; p < 2; p++) {
         const py = ty + 18 + p * 30;
@@ -125,7 +125,7 @@
       L.tools.push(tool);
       L.toolById[id] = tool;
     }
-    // 베이 스토커 (가운데)
+    // 베이 Stocker (가운데)
     const sy = top ? 92 : 512;
     const stk = {
       id: 'STK-' + bay.id, bay: bay.id, group, groups: bay.groups, x: bx + 112, y: sy, w: 68, h: 306,
@@ -143,10 +143,10 @@
   TOP_BAYS.forEach(([g, n, ex], i) => makeBay(i, true, g, n, ex));
   BOT_BAYS.forEach(([g, n, ex], i) => makeBay(i, false, g, n, ex));
 
-  // 투입/출하 스토커
+  // 투입/출하 Stocker
   const startStk = { id: 'STK-START', bay: null, group: null, x: 8, y: 330, w: 50, h: 260, lots: [], ports: [], kind: 'start', label: '투입·빈 FOUP', cap: 22 };
   startStk.ports.push(addPort('START-P1', westEnd, 40, startStk, 'stk'));
-  const outStk = { id: 'STK-FABOUT', bay: null, group: null, x: 1542, y: 330, w: 50, h: 260, lots: [], ports: [], kind: 'out', label: '팹 아웃', cap: 22 };
+  const outStk = { id: 'STK-FABOUT', bay: null, group: null, x: 1542, y: 330, w: 50, h: 260, lots: [], ports: [], kind: 'out', label: 'Fab Out', cap: 22 };
   outStk.ports.push(addPort('OUT-P1', eastEnd, 40, outStk, 'stk'));
   L.stockers.push(startStk, outStk);
   L.startStk = startStk;
@@ -220,7 +220,7 @@
   L.tools.forEach(t => (L.toolsByGroup[t.group] = L.toolsByGroup[t.group] || []).push(t));
   L.stockersByGroup = {};
   L.stockers.filter(s => s.kind === 'bay').forEach(s => s.groups.forEach(g => (L.stockersByGroup[g] = L.stockersByGroup[g] || []).push(s)));
-  // 스토커 크레인과 선반 번호
+  // Stocker Crane과 선반 번호
   L.stockers.forEach(s => {
     s.slots = new Array(s.cap).fill(null);
     s.crane = { x: s.x + s.w / 2, y: s.kind === 'bay' ? (s.top ? s.y + 6 : s.y + s.h - 6) : s.y + 130, task: null, queue: [], carry: null };

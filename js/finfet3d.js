@@ -1,5 +1,5 @@
-/* FinFET 3D 구조: 완료된 스텝에 따라 핀·게이트·에피·컨택·배선이 쌓인다.
-   축: X = 핀 방향, Z = 핀 사이 방향, Y = 높이. 치수는 개념도 비율이다. */
+/* FinFET 3D 구조: 완료된 Step에 따라 Fin·Gate·Epi·Contact·배선이 쌓인다.
+   축: X = Fin 방향, Z = Fin 사이 방향, Y = 높이. 치수는 개념도 비율이다. */
 (function (F) {
   const K = k => F.STEP_NO[k];
   const INF = 1e9;
@@ -7,7 +7,7 @@
     si: '#AEB8C2', sin: '#7FA9B3', ox: '#E6E0CC', asi: '#C9B37E', poly: '#C47F4E', hk: '#2E8B57', wf: '#A0785A', w: '#69778A',
     co: '#4F6A9A', cu: '#CF7A3C', epn: '#6F8FD6', epp: '#D48AA8', nw: '#9FB4E0', pw: '#E3AFC3', pr: '#E3AA14', lowk: '#BFD8B5', pas: '#B5C3CC'
   };
-  const NAMES = { si: '실리콘', sin: '질화막', ox: '산화막', asi: 'a-Si 맨드릴', poly: '더미 폴리', hk: 'HfO₂', wf: '일함수 금속', w: '텅스텐', co: '코발트 컨택', cu: '구리 배선', epn: 'SiP 에피', epp: 'SiGe 에피', pr: '감광막', lowk: 'low-k', pas: '보호막' };
+  const NAMES = { si: '실리콘', sin: '질화막', ox: 'Oxide', asi: 'a-Si Mandrel', poly: 'Dummy Poly', hk: 'HfO₂', wf: '일함수 금속', w: '텅스텐', co: '코발트 Contact', cu: '구리 배선', epn: 'SiP Epi', epp: 'SiGe Epi', pr: 'PR', lowk: 'low-k', pas: '보호막' };
 
   // 기하
   const FZ = [-33, -11, 11, 33], FW = 7;
@@ -56,11 +56,11 @@
     const allFins = (y0, y1, xs) => FZ.flatMap(z => (xs || HALVES).map(([a, b]) => B(a, b, y0, y1, z - FW / 2, z + FW / 2)));
     const gates = (y0, y1, pad) => GX.map(x => B(x - GW / 2 - (pad || 0), x + GW / 2 + (pad || 0), y0, y1, -48, 48));
 
-    // 기판 (웰 전후 색)
+    // 기판 (Well 전후 색)
     feat('si', 0, 'nw_imp', [B(-100, 100, -30, 0, -56, 56)]);
     feat('pw', 'nw_imp', INF, [B(-100, 0, -30, 0, -56, 56)]);
     feat('nw', 'nw_imp', INF, [B(0, 100, -30, 0, -56, 56)]);
-    // 핀 이전: 실리콘 판
+    // Fin 이전: 실리콘 판
     feat('si', 0, 'fin_etch', [B(-100, 100, 0, 22, -56, 56)]);
     feat('ox', 'padox', 'fin_etch', [B(-100, 100, 22, 23, -56, 56)]);
     feat('sin', 'hm', 'fincut_etch', [B(-100, 100, 23, 27, -56, 56)]);
@@ -70,7 +70,7 @@
     feat('ox', 'fin_sp', 'fin_spetch', [B(-100, 100, 37, 39, -56, 56), ...FZ.map(z => B(-100, 100, 27, 37, z - FW / 2, z + FW / 2))]);
     feat('ox', 'fin_spetch', 'fincut_etch', FZ.map(z => B(-100, 100, 27, 37, z - FW / 2, z + FW / 2)));
     feat('ox', 'fincut_etch', 'fin_etch', allFins(27, 37));
-    // 핀 (게이트 아래 부분 + S/D 부분: S/D는 리세스되면 낮아진다)
+    // Fin (Gate 아래 부분 + S/D 부분: S/D는 Recess되면 낮아진다)
     feat('si', 'fin_etch', INF, FZ.flatMap(z => [[-98, -96], ...GX.map(x => [x - GW / 2 - SPW - 2, x + GW / 2 + SPW + 2]), [-6, -4], [4, 6], [96, 98]].map(([a, b]) => B(a, b, 0, 22, z - FW / 2, z + FW / 2))));
     feat('si', 'fin_etch', 'n_rec', allFins(0, 22, SDN));
     feat('si', 'n_rec', INF, allFins(0, 15, SDN));
@@ -81,7 +81,7 @@
     feat('ox', 'sti_fill', 'sti_cmp', [B(-100, 100, 0, 40, -56, 56)], { op: 0.55 });
     feat('ox', 'sti_cmp', 'fin_rev', [B(-100, 100, 0, 27, -56, 56)], { op: 0.55 });
     feat('ox', 'fin_rev', INF, [B(-100, 100, 0, 12, -56, 56)], { op: 0.75 });
-    // 더미 게이트
+    // Dummy Gate
     feat('poly', 'dpoly', 'g_etch', [B(-100, 100, 12, 44, -56, 56)], { op: 0.85 });
     feat('sin', 'ghm', 'g_etch', [B(-100, 100, 44, 48, -56, 56)]);
     feat('asi', 'g_metch', 'g_spetch', [B(-57, -35, 48, 56, -56, 56), B(35, 57, 48, 56, -56, 56)]);
@@ -90,7 +90,7 @@
     feat('poly', 'g_etch', 'dp_rm', gates(12, 44));
     feat('sin', 'g_etch', 'ild0_cmp', gates(44, 48));
     feat('sin', 'gsp_etch', INF, GX.flatMap(x => [B(x - GW / 2 - SPW, x - GW / 2, 12, 44, -48, 48), B(x + GW / 2, x + GW / 2 + SPW, 12, 44, -48, 48)]));
-    // S/D 에피 (다이아몬드 단면)
+    // S/D Epi (다이아몬드 단면)
     const epi = (ranges) => FZ.flatMap(z => ranges.map(([a, b]) => ({ hex: true, x0: a, x1: b, r: 9.5, cy: 20, cz: z })));
     feat('epn', 'n_epi', INF, epi(SDN));
     feat('epp', 'p_epi', INF, epi(SDP));
@@ -104,7 +104,7 @@
     feat('w', 'g_rec', INF, gates(13, 38, -0.5));
     feat('sin', 'sac', INF, gates(38, 44, 0.6));
     feat('ox', 'ild1', INF, [B(-100, 100, 44, 52, -56, 56)], { op: 0.16 });
-    // 컨택
+    // Contact
     feat('co', 'tc_fill', INF, TC.map(x => B(x - 4, x + 4, 26, 52, -44, 44)));
     feat('w', 'gc_fill', INF, [-30, 30].map(x => B(x - 2.5, x + 2.5, 38, 52, -3, 3)));
     // 배선
@@ -116,7 +116,7 @@
     feat('cu', 'm3_ecp', INF, [...[-24, 24].map(z => B(-98, 98, 78, 84, z - 5, z + 5)), ...[[-20, -24], [80, 24]].map(([x, z]) => B(x - 2.5, x + 2.5, 72, 78, z - 2.5, z + 2.5))]);
     feat('pas', 'pass', INF, [B(-100, 100, 84, 92, -56, 56)], { op: 0.35 });
 
-    // 감광막: 포토 스텝 ~ 스트립 스텝 동안 맨 위에 반투명 판
+    // PR: Photo Step ~ Strip Step 동안 맨 위에 반투명 판
     const PRS = [['fin_ph', 'fin_metch', 37], ['fincut_ph', 's2', 39], ['nw_ph', 's3', 27], ['pw_ph', 's4', 27], ['g_ph', 'g_metch', 48], ['gcut_ph', 'gcut_etch', 48],
       ['nsd_ph', 'n_pre', 48], ['psd_ph', 'p_pre', 48], ['wfm_ph', 's6', 44], ['tc_ph', 's7', 52], ['gc_ph', 'gc_fill', 52], ['m1a_ph', 's8', 60], ['m1b_ph', 's9', 60],
       ['v1_ph', 'm2_ph', 72], ['m2_ph', 's10', 72], ['v2_ph', 'm3_ph', 84], ['m3_ph', 's11', 84], ['pad_ph', 'pad_etch', 92]];
